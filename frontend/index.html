@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Vision Annotator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='5' fill='none' stroke='%234f8cff' stroke-width='3' stroke-dasharray='6 3'/><circle cx='16' cy='16' r='4' fill='%234f8cff'/></svg>">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 3"/><circle cx="16" cy="16" r="4" fill="currentColor"/></svg>
+      <span>AI Vision Annotator</span>
+    </a>
+    <nav id="crumbs" class="crumbs"></nav>
+    <div class="topbar-right">
+      <span id="ai-status" class="chip" title="Inference device">AI: …</span>
+      <button class="btn ghost small" id="help-btn" title="Keyboard shortcuts (?)">?</button>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="help-dialog" class="dialog">
+    <h2>Keyboard shortcuts</h2>
+    <div class="shortcut-grid">
+      <section>
+        <h3>Tools</h3>
+        <dl>
+          <dt>V</dt><dd>Select / edit</dd>
+          <dt>B</dt><dd>Draw box</dd>
+          <dt>P</dt><dd>Draw polygon</dd>
+          <dt>S</dt><dd>Smart segment (SAM): click = include, right-click / Alt+click = exclude, drag = box prompt</dd>
+          <dt>Space + drag</dt><dd>Pan (or middle mouse)</dd>
+          <dt>Wheel</dt><dd>Zoom at cursor</dd>
+          <dt>F</dt><dd>Fit image to screen</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>AI review</h3>
+        <dl>
+          <dt>D</dt><dd>Run auto-label on this image</dd>
+          <dt>Tab / Shift+Tab</dt><dd>Jump to next / previous object (pending suggestions first)</dd>
+          <dt>A</dt><dd>Accept selected suggestion</dd>
+          <dt>Shift+A</dt><dd>Accept all visible suggestions</dd>
+          <dt>Shift+X</dt><dd>Reject all suggestions</dd>
+          <dt>M</dt><dd>Convert selected box into a mask (SAM)</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Editing</h3>
+        <dl>
+          <dt>1 … 9</dt><dd>Choose class (also re-labels the selection)</dd>
+          <dt>Del / Backspace</dt><dd>Delete selection (or last polygon point while drawing)</dd>
+          <dt>Enter</dt><dd>Close polygon / accept smart-segment preview</dd>
+          <dt>Esc</dt><dd>Cancel drawing / clear selection</dd>
+          <dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo / redo</dd>
+          <dt>Alt+click vertex</dt><dd>Remove polygon vertex</dd>
+          <dt>Double-click edge</dt><dd>Insert polygon vertex</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Navigation</h3>
+        <dl>
+          <dt>← / →</dt><dd>Previous / next image</dd>
+          <dt>Ctrl+Enter</dt><dd>Mark done and go to next image</dd>
+          <dt>?</dt><dd>This help</dd>
+        </dl>
+      </section>
+    </div>
+    <form method="dialog"><button class="btn primary">Close</button></form>
+  </dialog>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

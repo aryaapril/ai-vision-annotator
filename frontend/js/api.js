@@ -1,0 +1,86 @@
+// Thin fetch wrapper around the REST API.
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(method, url, body, { raw = false } = {}) {
+  const opts = { method, headers: {} };
+  if (body instanceof FormData) {
+    opts.body = body;
+  } else if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  let res;
+  try {
+    res = await fetch(url, opts);
+  } catch (e) {
+    throw new ApiError(0, "Server not reachable");
+  }
+  if (!res.ok) {
+    let msg = res.statusText;
+    try {
+      const j = await res.json();
+      msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    } catch { /* not json */ }
+    throw new ApiError(res.status, msg);
+  }
+  if (raw) return res;
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+const get = (u) => request("GET", u);
+const post = (u, b) => request("POST", u, b ?? {});
+const put = (u, b) => request("PUT", u, b);
+const patch = (u, b) => request("PATCH", u, b);
+const del = (u) => request("DELETE", u);
+
+export const api = {
+  health: () => get("/api/health"),
+  aiStatus: () => get("/api/ai/status"),
+
+  listProjects: () => get("/api/projects"),
+  createProject: (body) => post("/api/projects", body),
+  getProject: (id) => get(`/api/projects/${id}`),
+  updateProject: (id, body) => patch(`/api/projects/${id}`, body),
+  deleteProject: (id) => del(`/api/projects/${id}`),
+
+  addClass: (pid, name, color) => post(`/api/projects/${pid}/classes`, { name, color }),
+  updateClass: (pid, cid, name, color) => patch(`/api/projects/${pid}/classes/${cid}`, { name, color }),
+  deleteClass: (pid, cid) => del(`/api/projects/${pid}/classes/${cid}`),
+
+  listImages: (pid) => get(`/api/projects/${pid}/images`),
+  uploadImages: (pid, files) => {
+    const fd = new FormData();
+    for (const f of files) fd.append("files", f, f.name);
+    return post(`/api/projects/${pid}/images`, fd);
+  },
+  setImageStatus: (iid, status) => patch(`/api/images/${iid}`, { status }),
+  deleteImage: (iid) => del(`/api/images/${iid}`),
+  imageUrl: (iid) => `/api/images/${iid}/file`,
+  thumbUrl: (iid) => `/api/images/${iid}/thumb`,
+
+  getAnnotations: (iid) => get(`/api/images/${iid}/annotations`),
+  putAnnotations: (iid, annotations) => put(`/api/images/${iid}/annotations`, { annotations }),
+  logSession: (iid, s) => post(`/api/images/${iid}/sessions`, s),
+
+  detect: (iid, body) => post(`/api/images/${iid}/ai/detect`, body),
+  segment: (iid, body) => post(`/api/images/${iid}/ai/segment`, body),
+  boxesToMasks: (iid, boxes) => post(`/api/images/${iid}/ai/boxes-to-masks`, { boxes }),
+  precompute: (iid) => post(`/api/images/${iid}/ai/precompute`),
+
+  stats: (pid) => get(`/api/projects/${pid}/stats`),
+  sessionsCsvUrl: (pid) => `/api/projects/${pid}/sessions.csv`,
+  exportUrl: (pid, format, includePending, onlyDone) =>
+    `/api/projects/${pid}/export?format=${format}&include_pending=${includePending}&only_done=${onlyDone}`,
+
+  listFinetune: (pid) => get(`/api/projects/${pid}/finetune`),
+  startFinetune: (pid, body) => post(`/api/projects/${pid}/finetune`, body),
+  activateFinetune: (pid, rid) => post(`/api/projects/${pid}/finetune/${rid}/activate`),
+  deactivateFinetune: (pid) => del(`/api/projects/${pid}/finetune/active`),
+};

@@ -1,0 +1,390 @@
+// SPA entry: hash router + projects list + project dashboard.
+
+import { api } from "./api.js";
+import { renderEditor } from "./editor.js";
+import { $, esc, toast, setCrumbs, fmtDate } from "./ui.js";
+
+const root = $("#app");
+let cleanup = null;
+
+// replace:true updates the URL without a history entry (and without firing
+// hashchange); silent:true additionally skips re-rendering (editor paging).
+function nav(hash, { replace = false, silent = false } = {}) {
+  if (location.hash === hash) return;
+  if (replace) {
+    history.replaceState(null, "", hash);
+    if (!silent) route();
+  } else {
+    location.hash = hash;
+  }
+}
+
+async function route() {
+  if (cleanup) { const c = cleanup; cleanup = null; await c(); }
+  const h = location.hash || "#/";
+  let m;
+  try {
+    if ((m = h.match(/^#\/annotate\/(\d+)\/(\d+)/))) {
+      cleanup = await renderEditor(root, Number(m[1]), Number(m[2]), nav);
+    } else if ((m = h.match(/^#\/project\/(\d+)/))) {
+      cleanup = await renderProject(Number(m[1]));
+    } else {
+      cleanup = await renderProjects();
+    }
+  } catch (e) {
+    console.error(e);
+    root.innerHTML = `<div class="page"><div class="page-inner empty">
+      <h2>Something went wrong</h2><p>${esc(e.message)}</p><a href="#/">Back to projects</a></div></div>`;
+  }
+}
+
+// ======================================================================= projects
+async function renderProjects() {
+  setCrumbs([{ text: "Projects" }]);
+  const projects = await api.listProjects();
+  root.innerHTML = `
+  <div class="page"><div class="page-inner">
+    <div class="page-head">
+      <div><h1>Projects</h1><p>Each project is one dataset with its own classes.</p></div>
+      <div class="spacer"></div>
+      <button class="btn primary" id="new-btn">+ New project</button>
+    </div>
+    <form class="card hidden" id="new-form" style="margin-bottom:16px">
+      <h2>New project</h2>
+      <label class="field"><span>Name</span><input type="text" name="name" required maxlength="200" placeholder="e.g. Street scenes"></label>
+      <label class="field"><span>Classes (comma separated). COCO classes use YOLO11; any other name uses open-vocabulary YOLO-World.</span>
+        <input type="text" name="classes" placeholder="person, car, bicycle, helmet"></label>
+      <label class="field"><span>Description (optional)</span><textarea name="description" rows="2"></textarea></label>
+      <div class="row"><button class="btn primary">Create</button><button type="button" class="btn ghost" id="cancel-new">Cancel</button></div>
+    </form>
+    ${projects.length ? `<div class="project-grid">${projects.map(projectCard).join("")}</div>`
+      : `<div class="card empty"><h2>No projects yet</h2><p>Create a project, upload images and let the AI pre-label them.</p></div>`}
+  </div></div>`;
+
+  const form = $("#new-form");
+  $("#new-btn").onclick = () => { form.classList.remove("hidden"); form.name.focus(); };
+  $("#cancel-new").onclick = () => form.classList.add("hidden");
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const classes = form.classes.value.split(",").map((s) => s.trim()).filter(Boolean);
+    try {
+      const p = await api.createProject({ name: form.name.value, description: form.description.value, classes });
+      nav(`#/project/${p.id}`);
+    } catch (err) { toast(err.message, "error"); }
+  };
+  root.querySelectorAll(".project-card").forEach((el) => { el.onclick = () => nav(`#/project/${el.dataset.id}`); });
+  return null;
+}
+
+function projectCard(p) {
+  const pct = p.num_images ? Math.round((100 * p.num_done) / p.num_images) : 0;
+  return `<div class="card project-card" data-id="${p.id}">
+    <h2>${esc(p.name)}</h2>
+    <div class="class-pills">${p.classes.map((c) => `<span class="pill"><i style="background:${c.color}"></i>${esc(c.name)}</span>`).join("") || '<span class="muted">no classes</span>'}</div>
+    <div class="progress"><div style="width:${pct}%"></div></div>
+    <div class="row muted" style="font-size:12px"><span>${p.num_done}/${p.num_images} images done</span><span class="spacer"></span><span>${p.num_annotations} objects</span></div>
+  </div>`;
+}
+
+// ======================================================================= project dashboard
+async function renderProject(pid) {
+  let project = await api.getProject(pid);
+  let images = await api.listImages(pid);
+  let filter = "all";
+  let pollTimer = null;
+  setCrumbs([{ href: "#/", text: "Projects" }, { text: project.name }]);
+
+  root.innerHTML = `
+  <div class="page"><div class="page-inner">
+    <div class="page-head">
+      <div><h1 id="p-name"></h1><p id="p-desc"></p></div>
+      <div class="spacer"></div>
+      <button class="btn danger ghost small" id="del-project">Delete project</button>
+      <button class="btn primary" id="annotate">Start annotating →</button>
+    </div>
+    <div class="dash">
+      <div>
+        <div class="card">
+          <div class="dropzone" id="drop">
+            <input type="file" id="file-input" multiple accept="image/*,.zip" hidden>
+            <strong>Drop images or a .zip here</strong> or click to browse<br>
+            <span style="font-size:12px">JPG, PNG, BMP, WEBP, TIFF · EXIF rotation is applied automatically</span>
+          </div>
+          <div class="thumb-toolbar">
+            <div class="seg" id="filter">
+              <button data-f="all" class="on">All</button><button data-f="new">New</button>
+              <button data-f="in_progress">In progress</button><button data-f="done">Done</button>
+            </div>
+            <span class="spacer"></span>
+            <span class="muted" id="img-count"></span>
+          </div>
+          <div class="thumb-grid" id="thumbs"></div>
+        </div>
+      </div>
+
+      <div class="dash-side">
+        <div class="card">
+          <h3>Classes</h3>
+          <ul class="class-list" id="class-list"></ul>
+          <form class="row" id="add-class"><input type="text" id="new-class" placeholder="Add class…" maxlength="100"><button class="btn small">Add</button></form>
+        </div>
+
+        <div class="card">
+          <h3>Export</h3>
+          <label class="field"><span>Format</span>
+            <select id="exp-format">
+              <option value="coco">COCO JSON (boxes + polygons)</option>
+              <option value="yolo">YOLO detection (txt)</option>
+              <option value="yolo-seg">YOLO segmentation (txt)</option>
+              <option value="voc">Pascal VOC (xml)</option>
+            </select></label>
+          <label class="check"><input type="checkbox" id="exp-done"> only images marked done</label>
+          <label class="check" style="margin:6px 0 12px"><input type="checkbox" id="exp-pending"> include unreviewed AI suggestions</label>
+          <a class="btn primary block" id="exp-btn" download>Download .zip (images + labels)</a>
+        </div>
+
+        <div class="card">
+          <h3>Effort: manual vs AI-assisted</h3>
+          <div id="stats"><span class="muted">loading…</span></div>
+          <div class="row" style="margin-top:10px">
+            <label class="field" style="margin:0;flex:1"><span>Annotator name (for the study log)</span>
+              <input type="text" id="annotator" maxlength="100"></label>
+          </div>
+          <a class="btn small" style="margin-top:8px" id="csv-btn">Download session log (.csv)</a>
+        </div>
+
+        <div class="card">
+          <h3>Fine-tune detector on this project</h3>
+          <p class="muted" style="font-size:12px;margin-top:0">Trains YOLO11 on images marked <b>done</b> (min. 8). The result becomes the default engine for this project, so suggestions improve as you label.</p>
+          <div class="row"><label class="field" style="margin:0;flex:1"><span>Epochs</span><input type="number" id="ft-epochs" value="50" min="1" max="300"></label></div>
+          <button class="btn block" style="margin-top:8px" id="ft-start">Start fine-tuning</button>
+          <div id="ft-active" class="muted" style="font-size:12px;margin-top:8px"></div>
+          <ul class="runs" id="ft-runs"></ul>
+        </div>
+      </div>
+    </div>
+  </div></div>`;
+
+  // ---------------------------------------------------------------- header
+  function renderHead() {
+    $("#p-name").textContent = project.name;
+    $("#p-desc").textContent = project.description || `${project.num_images} images · ${project.num_done} done · ${project.num_annotations} objects`;
+  }
+
+  // ---------------------------------------------------------------- thumbnails
+  function renderThumbs() {
+    const list = filter === "all" ? images : images.filter((i) => i.status === filter);
+    $("#img-count").textContent = `${list.length} image${list.length === 1 ? "" : "s"}`;
+    $("#thumbs").innerHTML = list.length ? list.map((i) => `
+      <div class="thumb" data-id="${i.id}" title="${esc(i.original_name)} (${i.width}×${i.height})">
+        <img loading="lazy" src="${api.thumbUrl(i.id)}" alt="">
+        <button class="del" data-del="${i.id}" title="Delete image">×</button>
+        <div class="meta"><span class="dot ${i.status}"></span><span class="name">${esc(i.original_name)}</span>
+          <span>${i.num_annotations}${i.num_pending ? `+${i.num_pending}?` : ""}</span></div>
+      </div>`).join("") : `<div class="empty" style="grid-column:1/-1">No images${filter === "all" ? " yet" : " with this status"}.</div>`;
+  }
+  $("#thumbs").addEventListener("click", async (e) => {
+    const del = e.target.closest("[data-del]");
+    if (del) {
+      e.stopPropagation();
+      if (!confirm("Delete this image and its annotations?")) return;
+      await api.deleteImage(Number(del.dataset.del));
+      images = images.filter((i) => i.id !== Number(del.dataset.del));
+      renderThumbs();
+      return;
+    }
+    const t = e.target.closest(".thumb");
+    if (t) nav(`#/annotate/${pid}/${t.dataset.id}`);
+  });
+  $("#filter").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    filter = b.dataset.f;
+    $("#filter").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    renderThumbs();
+  });
+
+  // ---------------------------------------------------------------- upload
+  const drop = $("#drop"), input = $("#file-input");
+  drop.onclick = () => input.click();
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); upload([...e.dataTransfer.files]); };
+  input.onchange = () => { upload([...input.files]); input.value = ""; };
+
+  async function upload(files) {
+    if (!files.length) return;
+    // Send in chunks so huge selections do not become one giant request.
+    const CHUNK = 20;
+    let ok = 0;
+    const errors = [];
+    drop.innerHTML = `<div class="row" style="justify-content:center"><div class="spinner"></div> Uploading ${files.length} file(s)…</div>`;
+    for (let i = 0; i < files.length; i += CHUNK) {
+      try {
+        const r = await api.uploadImages(pid, files.slice(i, i + CHUNK));
+        ok += r.created.length;
+        errors.push(...r.errors);
+      } catch (e) { errors.push({ file: `batch ${i / CHUNK + 1}`, error: e.message }); }
+    }
+    drop.innerHTML = `<strong>Drop images or a .zip here</strong> or click to browse<br><span style="font-size:12px">JPG, PNG, BMP, WEBP, TIFF · EXIF rotation is applied automatically</span>`;
+    drop.appendChild(input);
+    if (ok) toast(`Uploaded ${ok} image${ok === 1 ? "" : "s"}`, "ok");
+    if (errors.length) toast(`${errors.length} file(s) skipped: ${errors.slice(0, 3).map((e) => `${e.file} (${e.error})`).join("; ")}`, "error", 8000);
+    images = await api.listImages(pid);
+    project = await api.getProject(pid);
+    renderHead();
+    renderThumbs();
+  }
+
+  // ---------------------------------------------------------------- classes
+  function renderClasses() {
+    $("#class-list").innerHTML = project.classes.map((c) => `
+      <li data-cid="${c.id}">
+        <input type="color" value="${c.color}" title="Colour">
+        <input type="text" class="name" value="${esc(c.name)}" maxlength="100">
+        <button class="btn ghost small danger" data-act="del" title="Delete class and its objects">×</button>
+      </li>`).join("") || '<li class="muted">No classes yet</li>';
+  }
+  $("#class-list").addEventListener("change", async (e) => {
+    const li = e.target.closest("li[data-cid]");
+    if (!li) return;
+    const name = li.querySelector(".name").value.trim();
+    const color = li.querySelector("input[type=color]").value;
+    try {
+      await api.updateClass(pid, Number(li.dataset.cid), name, color);
+      project = await api.getProject(pid);
+    } catch (err) { toast(err.message, "error"); renderClasses(); }
+  });
+  $("#class-list").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-act=del]");
+    if (!b) return;
+    const li = b.closest("li");
+    if (!confirm("Delete this class? All objects with this class are deleted too.")) return;
+    await api.deleteClass(pid, Number(li.dataset.cid));
+    project = await api.getProject(pid);
+    renderClasses();
+  });
+  $("#add-class").onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $("#new-class").value.trim();
+    if (!name) return;
+    try {
+      await api.addClass(pid, name);
+      $("#new-class").value = "";
+      project = await api.getProject(pid);
+      renderClasses();
+    } catch (err) { toast(err.message, "error"); }
+  };
+
+  // ---------------------------------------------------------------- export
+  function updateExportLink() {
+    $("#exp-btn").href = api.exportUrl(pid, $("#exp-format").value, $("#exp-pending").checked, $("#exp-done").checked);
+  }
+  ["exp-format", "exp-pending", "exp-done"].forEach((id) => { $(`#${id}`).onchange = updateExportLink; });
+  updateExportLink();
+
+  // ---------------------------------------------------------------- stats
+  async function renderStats() {
+    const s = await api.stats(pid);
+    const m = s.manual, a = s.assisted;
+    const row = (label, key, unit = "") => `<tr><th>${label}</th><td>${m[key] ?? "–"}${m[key] != null ? unit : ""}</td><td>${a[key] ?? "–"}${a[key] != null ? unit : ""}</td></tr>`;
+    $("#stats").innerHTML = `
+      ${s.speedup ? `<div class="row" style="margin-bottom:8px"><span class="big-number">${s.speedup.time_per_object}×</span>
+        <span class="muted">faster per object<br>${s.speedup.time_saved_pct}% time saved</span></div>` : ""}
+      <table class="stats">
+        <tr><th></th><th>Manual</th><th>Assisted</th></tr>
+        ${row("Images", "images")}${row("Objects", "objects")}
+        ${row("Seconds / object", "seconds_per_object", " s")}${row("Seconds / image (median)", "seconds_per_image_median", " s")}
+        ${row("Clicks / object", "clicks_per_object")}${row("Actions / object", "actions_per_object")}
+        <tr><th>AI acceptance rate</th><td>–</td><td>${a.ai_acceptance_rate != null ? Math.round(a.ai_acceptance_rate * 100) + "%" : "–"}</td></tr>
+      </table>
+      ${!s.speedup ? '<p class="muted" style="font-size:12px">Annotate some images in <b>Manual</b> and some in <b>AI-assisted</b> mode (toggle in the editor) to see the comparison.</p>' : ""}`;
+  }
+  const ann = $("#annotator");
+  ann.value = localStorage.getItem("annotator") || "";
+  ann.onchange = () => localStorage.setItem("annotator", ann.value.trim());
+  $("#csv-btn").href = api.sessionsCsvUrl(pid);
+
+  // ---------------------------------------------------------------- fine-tuning
+  async function renderRuns() {
+    const runs = await api.listFinetune(pid);
+    project = await api.getProject(pid);
+    const active = project.detector_weights;
+    $("#ft-active").innerHTML = active
+      ? `Active: <b>fine-tuned model</b> <button class="btn ghost small" id="ft-off">use generic models</button>`
+      : "Active: generic pretrained models";
+    $("#ft-off")?.addEventListener("click", async () => { await api.deactivateFinetune(pid); renderRuns(); });
+    $("#ft-runs").innerHTML = runs.map((r) => {
+      const map50 = r.metrics["metrics/mAP50(B)"], map = r.metrics["metrics/mAP50-95(B)"];
+      const isActive = active && r.weights_path === active;
+      return `<li>
+        <div class="row"><b>Run #${r.id}</b><span class="chip ${r.status === "done" ? "ok" : r.status === "failed" ? "" : "warn"}">${r.status}</span>
+          ${isActive ? '<span class="chip accent">active</span>' : ""}<span class="spacer"></span>
+          ${r.status === "done" && !isActive ? `<button class="btn small" data-activate="${r.id}">activate</button>` : ""}</div>
+        <div class="muted">${r.num_images} images · ${r.epochs} epochs · ${esc(r.base_model)} · ${fmtDate(r.created_at)}</div>
+        ${r.status === "running" ? `<div class="progress" style="margin-top:6px"><div style="width:${Math.round(r.progress * 100)}%"></div></div>` : ""}
+        ${map50 != null ? `<div class="mono">val mAP50 ${(map50 * 100).toFixed(1)} · mAP50-95 ${(map * 100).toFixed(1)}</div>` : ""}
+        ${r.message && r.status === "failed" ? `<div style="color:var(--danger)">${esc(r.message)}</div>` : ""}
+      </li>`;
+    }).join("");
+    const running = runs.some((r) => r.status === "running" || r.status === "queued");
+    $("#ft-start").disabled = running;
+    clearTimeout(pollTimer);
+    if (running) pollTimer = setTimeout(renderRuns, 3000);
+  }
+  $("#ft-runs").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-activate]");
+    if (!b) return;
+    await api.activateFinetune(pid, Number(b.dataset.activate));
+    renderRuns();
+  });
+  $("#ft-start").onclick = async () => {
+    try {
+      await api.startFinetune(pid, { epochs: Number($("#ft-epochs").value) || 50 });
+      toast("Fine-tuning started", "ok");
+    } catch (e) { toast(e.message, "error", 6000); }
+    renderRuns();
+  };
+
+  // ---------------------------------------------------------------- misc
+  $("#annotate").onclick = () => {
+    if (!images.length) { toast("Upload some images first", "error"); return; }
+    const next = images.find((i) => i.status !== "done") || images[0];
+    nav(`#/annotate/${pid}/${next.id}`);
+  };
+  $("#del-project").onclick = async () => {
+    if (!confirm(`Delete project "${project.name}" with all images and annotations? This cannot be undone.`)) return;
+    await api.deleteProject(pid);
+    nav("#/");
+  };
+
+  renderHead();
+  renderThumbs();
+  renderClasses();
+  renderStats().catch(() => {});
+  renderRuns().catch(() => {});
+  return () => clearTimeout(pollTimer);
+}
+
+// ======================================================================= boot
+async function refreshAiStatus() {
+  const el = $("#ai-status");
+  try {
+    const s = await api.aiStatus();
+    el.textContent = s.gpu ? `AI: ${s.gpu}` : "AI: CPU";
+    el.className = `chip ${s.gpu ? "ok" : "accent"}`;
+    el.title = `Device ${s.device}\nDetector ${s.models.detector}\nOpen-vocab ${s.models.open_vocab}\nSegmenter ${s.models.segmenter}\nLoaded: ${s.loaded.join(", ") || "none yet (load on first use)"}`;
+  } catch {
+    el.textContent = "AI: offline";
+    el.className = "chip warn";
+  }
+}
+
+$("#help-btn").onclick = () => $("#help-dialog").showModal();
+window.addEventListener("keydown", (e) => {
+  if (e.key === "?" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) $("#help-dialog").showModal();
+});
+window.addEventListener("hashchange", route);
+refreshAiStatus();
+setInterval(refreshAiStatus, 30000);
+route();
