@@ -1,0 +1,102 @@
+# Evaluation
+
+All numbers in the report come from these scripts. Each one uses the **same model classes as the web app**
+(`app/ai/*`), so the evaluation measures exactly what a user gets.
+
+## One command
+
+```bash
+python -m eval.run_all --profile full     # GPU: what the report uses
+python -m eval.run_all --profile quick    # CPU sanity check (50 images, small models)
+python -m eval.run_all --summary-only     # rebuild eval/results/summary.md from existing results
+```
+
+`run_all` downloads the datasets into `eval/data/`, runs every experiment, skips the ones already finished
+(`--force` recomputes them), and writes **`eval/results/summary.md`** with every table for the report.
+`--skip lvis finetune …` leaves parts out.
+
+| Profile | Images | Detectors | Segmenters | Fine-tuning | Time on an A6000 |
+|---|---|---|---|---|---|
+| quick | 50 | YOLO11 n/s, YOLO-World s | MobileSAM | 3 epochs | about 15–30 min (CPU) |
+| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | 50 epochs, k = 10…all | about 2–3 h |
+
+## Experiments
+
+### 1. Detection quality: `eval_detection.py`
+COCO-standard mAP via `pycocotools` on **COCO val2017** (500 random images, seed 0, 80 classes). The detector was
+trained on train2017, so val2017 is unseen data. The script also writes per-class AP, latency, and the 12 images
+with the most errors at the app's default operating threshold (0.3), drawn as overlays (TP blue, FP red,
+FN yellow) in `failures/`.
+
+**LVIS v1 val** (500 images, 1,203 classes) measures the "annotate anything" claim. LVIS is *federated*: only some
+categories are verified per image. Detections of unverified categories are ignored, and unmatched detections of
+*not-exhaustively* labelled categories do not count as false positives. AP is reported separately for rare,
+common and frequent classes.
+
+### 2. Segmentation quality and clicks: `eval_segmentation.py`
+For up to 1,000 COCO instances (area ≥ 32² px):
+* **Box prompt → mask IoU.** This is what *Boxes → masks* and *auto-label with masks* do.
+* **Simulated clicking** (standard protocol from interactive-segmentation papers). The first click goes to the
+  interior point farthest from the boundary. Each further click goes to the centre of the largest error region:
+  positive for a missed area, negative for a spurious one. Reported: mIoU after k clicks, **NoC@85/90** (clicks
+  needed to reach 85 / 90 % IoU).
+* **Manual baseline:** the fewest polygon vertices a perfect annotator needs for the same IoU. This is a lower
+  bound on manual effort, so it is biased in favour of manual drawing.
+* **Ablation:** first click with the app's whole-object heuristic vs SAM's plain argmax mask.
+
+IoU is measured on the polygon the app stores and exports, not on the raw mask.
+
+### 3. Effort saved, simulated: `simulate_effort.py`
+A simulated annotator turns the suggestions into the ground truth with the cheapest edits: accept, adjust,
+relabel, delete, or draw a missing object. It reports action counts (no assumptions needed) and time, using
+per-action costs from the literature (documented in the script). The draw cost can be calibrated with the real
+user study (`--sessions`). A sweep over the confidence threshold justifies the app's slider default.
+
+### 4. Fine-tuning learning curve: `finetune_curve.py`
+On **African Wildlife** (buffalo and rhino are not COCO classes): COCO detector and YOLO-World as zero-shot
+baselines, against YOLO11 fine-tuned on k = 10, 25, 50, 100 and all training images. It produces
+`learning_curve.png` and per-class AP.
+
+### 5. User study, real effort: `analyze_user_study.py`
+See the protocol below. The input is the CSV from the project page (*Download session log*) or the SQLite
+database directly.
+
+## User study protocol
+
+1. Collect **40–60 of your own photos**, mixed everyday scenes (street, room, desk, food, campus …). These photos
+   also become **deliverable 4** (exported dataset).
+2. Create a project with about 6–10 classes that occur in them (include 2–3 that are *not* COCO classes, e.g.
+   `traffic cone`, `plant pot`, `poster`). Enter your name in the *Annotator* field on the project page.
+3. Shuffle the photos and split them into **blocks of 5**. Alternate the modes block by block (manual, assisted,
+   manual, …) so practice effects affect both modes equally. Switch the mode with the toggle in the editor.
+4. Label every object of the project classes. Work normally, and don't rush in one mode. Press `Ctrl+Enter` after
+   each image.
+5. Download the session log from the project page and run:
+   ```bash
+   python -m eval.analyze_user_study --csv sessions_project_<id>.csv
+   python -m eval.simulate_effort ... --sessions sessions_project_<id>.csv   # calibrate the simulation
+   ```
+
+Active time only counts while the tab is visible and you interacted within the last 30 s, so breaks don't inflate
+the numbers.
+
+## Running on the data lab (GPU)
+
+```bash
+git clone <your-repo-url> ai-vision-annotator && cd ai-vision-annotator
+
+# Option A, Docker (if the NVIDIA container toolkit is available):
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml build
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml run --rm annotator \
+    python -m eval.run_all --profile full
+
+# Option B, plain Python (always works on a GPU machine with PyTorch):
+python -m venv .venv && source .venv/bin/activate
+pip install torch torchvision          # CUDA build from PyPI
+pip install -r requirements.txt
+python scripts/download_weights.py --set all
+nohup python -m eval.run_all --profile full > eval_full.log 2>&1 &
+tail -f eval_full.log
+```
+
+Then copy back `eval/results/` (it's small: JSON, CSV, PNG; the large weights are git-ignored) and commit it.

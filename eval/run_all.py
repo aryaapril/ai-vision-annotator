@@ -1,0 +1,205 @@
+"""Reproduce every number in the report with one command.
+
+    python -m eval.run_all --profile quick     # CPU sanity check, ~15-30 min
+    python -m eval.run_all --profile full      # GPU, the numbers used in the report
+    python -m eval.run_all --summary-only      # just rebuild eval/results/summary.md
+
+Each step runs as its own process; a failing step is logged and the suite
+continues. Finished steps are skipped on re-runs (delete the result folder or
+pass --force to recompute).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from .common import RESULTS_DIR, environment, md_table
+
+PROFILES = {
+    "quick": {
+        "n": 50,
+        "detectors": ["yolo11n.pt", "yolo11s.pt"],
+        "open_vocab": ["yolov8s-worldv2.pt"],
+        "segmenters": ["mobile_sam.pt"],
+        "seg_instances": 100,
+        "effort_model": "yolo11s.pt",
+        "finetune": {"ks": ["10", "all"], "epochs": 3},
+    },
+    "full": {
+        "n": 500,
+        "detectors": ["yolo11n.pt", "yolo11s.pt", "yolo11m.pt", "yolo11l.pt", "yolo11x.pt"],
+        "open_vocab": ["yolov8s-worldv2.pt", "yolov8x-worldv2.pt"],
+        "segmenters": ["mobile_sam.pt", "sam2.1_t.pt", "sam2.1_b.pt", "sam2.1_l.pt"],
+        "seg_instances": 1000,
+        "effort_model": "yolo11x.pt",
+        "finetune": {"ks": ["10", "25", "50", "100", "all"], "epochs": 50},
+    },
+}
+
+
+def run(step: str, args: list[str], done_marker: Path, force: bool, log: list) -> None:
+    if done_marker.exists() and not force:
+        print(f"skip  {step} (exists)")
+        log.append({"step": step, "status": "cached"})
+        return
+    print(f"\n=== {step} ===")
+    t0 = time.time()
+    r = subprocess.run([sys.executable, "-m", *args])
+    status = "ok" if r.returncode == 0 else f"FAILED ({r.returncode})"
+    log.append({"step": step, "status": status, "minutes": round((time.time() - t0) / 60, 1)})
+    print(f"--- {step}: {status} in {(time.time() - t0) / 60:.1f} min")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--profile", choices=sorted(PROFILES), default="quick")
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--summary-only", action="store_true")
+    ap.add_argument("--skip", nargs="*", default=[], help="detection lvis segmentation effort finetune")
+    args = ap.parse_args()
+    P = PROFILES[args.profile]
+    n = P["n"]
+    coco, lvis = f"coco_val{n}", f"lvis_val{n}"
+    log: list = []
+
+    if not args.summary_only:
+        run("data: COCO", ["eval.datasets", "coco", "--n", str(n)], Path("/nonexistent"), True, log)
+        if "lvis" not in args.skip:
+            run("data: LVIS", ["eval.datasets", "lvis", "--n", str(n)], Path("/nonexistent"), True, log)
+        if "finetune" not in args.skip:
+            run("data: wildlife", ["eval.datasets", "wildlife"], Path("/nonexistent"), True, log)
+
+        if "detection" not in args.skip:
+            for m in P["detectors"]:
+                tag = f"{coco}_detector_{Path(m).stem}"
+                run(f"detection {m}", ["eval.eval_detection", "--dataset", coco, "--engine", "detector", "--model", m, "--tag", tag],
+                    RESULTS_DIR / "detection" / tag / "metrics.json", args.force, log)
+            for m in P["open_vocab"]:
+                tag = f"{coco}_open_vocab_{Path(m).stem}"
+                run(f"detection {m} (COCO, open-vocab)", ["eval.eval_detection", "--dataset", coco, "--engine", "open_vocab", "--model", m, "--tag", tag],
+                    RESULTS_DIR / "detection" / tag / "metrics.json", args.force, log)
+        if "lvis" not in args.skip:
+            for m in P["open_vocab"]:
+                tag = f"{lvis}_open_vocab_{Path(m).stem}"
+                run(f"LVIS {m}", ["eval.eval_detection", "--dataset", lvis, "--engine", "open_vocab", "--model", m, "--tag", tag],
+                    RESULTS_DIR / "detection" / tag / "metrics.json", args.force, log)
+            m = P["effort_model"]
+            tag = f"{lvis}_detector_{Path(m).stem}"
+            run(f"LVIS {m} (closed-set reference)", ["eval.eval_detection", "--dataset", lvis, "--engine", "detector", "--model", m, "--tag", tag],
+                RESULTS_DIR / "detection" / tag / "metrics.json", args.force, log)
+
+        if "segmentation" not in args.skip:
+            for m in P["segmenters"]:
+                tag = f"{coco}_{Path(m).stem}"
+                run(f"segmentation {m}", ["eval.eval_segmentation", "--dataset", coco, "--model", m,
+                                          "--max-instances", str(P["seg_instances"]), "--tag", tag],
+                    RESULTS_DIR / "segmentation" / tag / "metrics.json", args.force, log)
+
+        if "effort" not in args.skip:
+            for m in sorted({P["effort_model"], P["detectors"][0]}):
+                det_tag = f"{coco}_detector_{Path(m).stem}"
+                run(f"effort {m}", ["eval.simulate_effort", "--dataset", coco, "--predictions",
+                                    str(RESULTS_DIR / "detection" / det_tag / "predictions.json"), "--tag", det_tag],
+                    RESULTS_DIR / "effort" / det_tag / "effort.json", args.force, log)
+            ov = P["open_vocab"][-1]
+            det_tag = f"{lvis}_open_vocab_{Path(ov).stem}"
+            if "lvis" not in args.skip:
+                run(f"effort LVIS {ov}", ["eval.simulate_effort", "--dataset", lvis, "--predictions",
+                                          str(RESULTS_DIR / "detection" / det_tag / "predictions.json"), "--tag", det_tag],
+                    RESULTS_DIR / "effort" / det_tag / "effort.json", args.force, log)
+
+        if "finetune" not in args.skip:
+            ft = P["finetune"]
+            run("fine-tuning curve", ["eval.finetune_curve", "--dataset", "wildlife", "--epochs", str(ft["epochs"]),
+                                      "--ks", *ft["ks"]], RESULTS_DIR / "finetune" / "wildlife" / "learning_curve.png", args.force, log)
+
+    write_summary(args.profile, log)
+
+
+# ------------------------------------------------------------------ summary.md
+def _load(p: Path):
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def write_summary(profile: str, log: list) -> None:
+    R = RESULTS_DIR
+    parts = [f"# Evaluation summary\n\nProfile: `{profile}` · generated {time.strftime('%Y-%m-%d %H:%M')}\n",
+             "Environment: `" + json.dumps(environment()) + "`\n"]
+    if log:
+        parts += ["## Steps\n", md_table(log, ["step", "status", "minutes"]), ""]
+
+    det_rows = []
+    for d in sorted((R / "detection").glob("*")) if (R / "detection").exists() else []:
+        m = _load(d / "metrics.json")
+        if not m:
+            continue
+        det_rows.append({"run": d.name, "dataset": m["dataset"], "engine": m["engine"], "model": m["model"],
+                         "images": m["n_images"], "mAP50-95": m["metrics"]["mAP50-95"], "mAP50": m["metrics"]["mAP50"],
+                         "APr": m["metrics"].get("APr", ""), "APc": m["metrics"].get("APc", ""), "APf": m["metrics"].get("APf", ""),
+                         "ms/img": m["latency"].get("mean_ms", ""), "device": m["environment"]["gpu"] or "cpu"})
+    if det_rows:
+        f3 = "{:.3f}"
+        parts += ["## Detection (pre-labelling quality)\n",
+                  md_table(det_rows, ["dataset", "engine", "model", "images", "mAP50-95", "mAP50", "APr", "APc", "APf", "ms/img", "device"],
+                           {"mAP50-95": f3, "mAP50": f3, "APr": f3, "APc": f3, "APf": f3, "ms/img": "{:.0f}"}),
+                  "\nAPr/APc/APf: LVIS rare/common/frequent classes (federated protocol, see eval_detection.py).\n"]
+
+    seg_rows = []
+    for d in sorted((R / "segmentation").glob("*")) if (R / "segmentation").exists() else []:
+        m = _load(d / "metrics.json")
+        if not m:
+            continue
+        a = m["all"]
+        seg_rows.append({"model": m["model"], "instances": a["n"], "mIoU box": a["mIoU_box"], "mIoU 1 click": a["mIoU_1click"],
+                         "1 click (argmax)": a["mIoU_1click_argmax"], "NoC@85": a["NoC@85"], "NoC@90": a["NoC@90"],
+                         "manual vertices@85": a["manual_vertices@85"], "click reduction@85": a["click_reduction@85"],
+                         "encode ms": m["latency"]["encode"].get("mean_ms", ""), "decode ms": m["latency"]["decode"].get("mean_ms", "")})
+    if seg_rows:
+        f3 = "{:.3f}"
+        parts += ["## Segmentation (SAM click-to-segment vs manual polygons)\n",
+                  md_table(seg_rows, list(seg_rows[0].keys()),
+                           {"mIoU box": f3, "mIoU 1 click": f3, "1 click (argmax)": f3, "NoC@85": "{:.2f}", "NoC@90": "{:.2f}",
+                            "manual vertices@85": "{:.1f}", "click reduction@85": "{:.1f}x", "encode ms": "{:.0f}", "decode ms": "{:.1f}"}),
+                  "\nNoC@k: clicks until IoU >= k% (max 10). Manual vertices: fewest polygon points a perfect annotator needs for the same IoU.\n"]
+
+    eff_rows = []
+    for d in sorted((R / "effort").glob("*")) if (R / "effort").exists() else []:
+        m = _load(d / "effort.json")
+        if not m:
+            continue
+        for label, r in (("app default", m["at_app_default"]), ("best", m["best"])):
+            eff_rows.append({"run": d.name, "setting": label, "threshold": r["threshold"], "objects": m["n_objects"],
+                             "manual s/obj": r["manual_s_per_obj"], "assisted s/obj": r["assisted_s_per_obj"],
+                             "time saved %": r["time_saved_pct"], "speed-up": r["speedup"], "drawn by hand %": r["drawn_pct"]})
+    if eff_rows:
+        parts += ["## Effort saved (simulated annotator, boxes)\n",
+                  md_table(eff_rows, list(eff_rows[0].keys()),
+                           {"manual s/obj": "{:.2f}", "assisted s/obj": "{:.2f}", "time saved %": "{:.1f}",
+                            "speed-up": "{:.2f}x", "drawn by hand %": "{:.1f}"}), ""]
+
+    ft = _load(R / "finetune" / "wildlife" / "curve.json")
+    if ft:
+        rows = [{"setting": "COCO detector (zero-shot)", "mAP50-95": ft["baselines"]["coco_detector"]["mAP50-95"],
+                 **ft["baselines"]["coco_detector"]["per_class"]},
+                {"setting": "YOLO-World (zero-shot)", "mAP50-95": ft["baselines"]["open_vocab"]["mAP50-95"],
+                 **ft["baselines"]["open_vocab"]["per_class"]}]
+        rows += [{"setting": f"fine-tuned on {c['k']} images", "mAP50-95": c["mAP50-95"], **c["per_class"]} for c in ft["curve"]]
+        classes = list(ft["baselines"]["coco_detector"]["per_class"])
+        parts += ["## Fine-tuning case study (African Wildlife, val split)\n",
+                  md_table(rows, ["setting", "mAP50-95", *classes], {k: "{:.3f}" for k in ["mAP50-95", *classes]}), ""]
+
+    us = sorted((R / "user_study").glob("*/user_study.md")) if (R / "user_study").exists() else []
+    for p in us:
+        parts += [f"## User study ({p.parent.name})\n", p.read_text()]
+
+    R.mkdir(parents=True, exist_ok=True)
+    (R / "summary.md").write_text("\n".join(parts))
+    print(f"\nsummary -> {R / 'summary.md'}")
+
+
+if __name__ == "__main__":
+    main()
