@@ -42,16 +42,18 @@ PROFILES = {
 
 
 def run(step: str, args: list[str], done_marker: Path, force: bool, log: list) -> None:
+    # flush=True: when stdout is redirected to a log file, Python buffers it and the
+    # progress markers would only appear at the very end.
     if done_marker.exists() and not force:
-        print(f"skip  {step} (exists)")
+        print(f"skip  {step} (exists)", flush=True)
         log.append({"step": step, "status": "cached"})
         return
-    print(f"\n=== {step} ===")
+    print(f"\n=== {step} ===", flush=True)
     t0 = time.time()
     r = subprocess.run([sys.executable, "-m", *args])
     status = "ok" if r.returncode == 0 else f"FAILED ({r.returncode})"
     log.append({"step": step, "status": status, "minutes": round((time.time() - t0) / 60, 1)})
-    print(f"--- {step}: {status} in {(time.time() - t0) / 60:.1f} min")
+    print(f"--- {step}: {status} in {(time.time() - t0) / 60:.1f} min", flush=True)
 
 
 def main():
@@ -120,7 +122,7 @@ def main():
                  "--strategies", "random", "uncertainty", "--freeze", *ft["freeze"]],
                 Path("/nonexistent"), True, log)
 
-    write_summary(args.profile, log)
+    write_summary("(rebuilt from existing results)" if args.summary_only else args.profile, log)
 
 
 # ------------------------------------------------------------------ summary.md
@@ -130,7 +132,7 @@ def _load(p: Path):
 
 def write_summary(profile: str, log: list) -> None:
     R = RESULTS_DIR
-    parts = [f"# Evaluation summary\n\nProfile: `{profile}` · generated {time.strftime('%Y-%m-%d %H:%M')}\n",
+    parts = [f"# Evaluation summary\n\nProfile: {profile} · generated {time.strftime('%Y-%m-%d %H:%M')}\n",
              "Environment: `" + json.dumps(environment()) + "`\n"]
     if log:
         parts += ["## Steps\n", md_table(log, ["step", "status", "minutes"]), ""]
@@ -194,7 +196,7 @@ def write_summary(profile: str, log: list) -> None:
         rows += [{"setting": f"{c.get('strategy', 'random')} · {'frozen backbone' if c.get('freeze') else 'full network'}"
                              f" · {c['k']} images", "mAP50-95": c["mAP50-95"], **c["per_class"]} for c in curve]
         classes = list(ft["baselines"]["coco_detector"]["per_class"])
-        parts += ["## Fine-tuning case study (African Wildlife, val split)\n",
+        parts += [f"## Fine-tuning case study (African Wildlife, {ft.get('eval_split', 'val')} split)\n",
                   "Selection strategy (random vs active learning) x backbone freezing x number of labelled images.\n",
                   md_table(rows, ["setting", "mAP50-95", *classes], {k: "{:.3f}" for k in ["mAP50-95", *classes]}), ""]
 

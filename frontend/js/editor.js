@@ -19,10 +19,14 @@ const ICONS = {
 const SRC_LABEL = { manual: "manual", detector: "YOLO", open_vocab: "YOLO-W", segmenter: "SAM", finetuned: "FT" };
 const PREFS_KEY = "editorPrefs";
 
+// Default confidence threshold 0.15 = the effort-optimal value found by
+// eval/simulate_effort.py on COCO val2017 (YOLO11n and YOLO11x).
+const DEFAULT_PREFS = { mode: "assisted", autoLabel: true, withMasks: false, engine: "auto", threshold: 0.15 };
+
 function loadPrefs() {
   try {
-    return { mode: "assisted", autoLabel: true, withMasks: false, engine: "auto", threshold: 0.3, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
-  } catch { return { mode: "assisted", autoLabel: true, withMasks: false, engine: "auto", threshold: 0.3 }; }
+    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+  } catch { return { ...DEFAULT_PREFS }; }
 }
 
 export async function renderEditor(root, pid, iid, nav) {

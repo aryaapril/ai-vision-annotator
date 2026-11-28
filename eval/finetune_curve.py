@@ -1,9 +1,11 @@
 """Human-in-the-loop case study: suggestion quality vs. number of labelled images.
 
 Simulates a user who labels k images in the app and presses "fine-tune":
-YOLO11 (COCO-pretrained) is fine-tuned on k training images and evaluated on
-the full validation split with the same metric code as the zero-shot baselines
-(COCO detector, YOLO-World).
+YOLO11 (COCO-pretrained) is fine-tuned on k training images with the app's own
+training recipe (app/services/finetune.py: train_hparams), the checkpoint is
+selected on the validation split, and quality is reported on the held-out TEST
+split with the same metric code as the zero-shot baselines (COCO detector,
+YOLO-World).
 
 Two design questions are answered with ablations:
 
@@ -58,8 +60,11 @@ def write_subset(root: Path, images: list[Path], out: Path) -> Path:
     return yaml
 
 
-def evaluate(det, engine, dataset) -> dict:
-    images_dir, gt_path = resolve_dataset(dataset, "val")
+EVAL_SPLIT = "test"  # best.pt is selected on 'val' during training, so we report on unseen 'test'
+
+
+def evaluate(det, engine, dataset, split: str = EVAL_SPLIT) -> dict:
+    images_dir, gt_path = resolve_dataset(dataset, split)
     gt = json.loads(gt_path.read_text())
     res, _, _ = predict_dataset(det, engine, images_dir, gt, conf=0.001, imgsz=640)
     m, per_class = coco_eval(gt_path, res)
@@ -81,9 +86,15 @@ def main():
 
     from ultralytics import YOLO
 
+    import tempfile
+
     from app.ai import registry
     from app.services.active_learning import SCORE_CONF, image_uncertainty, most_uncertain
-    from app.services.finetune import auto_freeze
+    from app.services.finetune import auto_freeze, train_hparams
+
+    # Ultralytics writes ~2 checkpoints per epoch; on a network drive that dominates the
+    # run time, so training happens on local disk and only the final files are kept.
+    scratch = Path(os.getenv("FT_SCRATCH", Path(tempfile.gettempdir()) / "annotator_ft"))
 
     base = args.base or registry.weights_name("detector")
     ov = args.open_vocab or registry.weights_name("open_vocab")
@@ -92,31 +103,42 @@ def main():
     work = DATA_DIR / "_finetune_work"
     state_path = out / "curve.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
-    # Results of the first version of this script (random selection, full network,
-    # identical seed-0 subsets) are kept and reused instead of retraining.
-    curve: list[dict] = [c if "strategy" in c else {**c, "strategy": "random", "freeze": 0}
-                         for c in state.get("curve", [])]
+    if state.get("eval_split") != EVAL_SPLIT:
+        state = {}  # results from an older protocol (val split / old training recipe) are not comparable
+    curve: list[dict] = state.get("curve", [])
 
     def save():
-        save_json({"base": base, "open_vocab": ov, "epochs": args.epochs, "baselines": baselines,
-                   "score_conf": SCORE_CONF, "curve": curve, "environment": environment()}, state_path)
+        save_json({"base": base, "open_vocab": ov, "epochs": args.epochs, "eval_split": EVAL_SPLIT,
+                   "baselines": baselines, "score_conf": SCORE_CONF, "curve": curve,
+                   "environment": environment()}, state_path)
 
     def done(strategy, freeze, k):
         return next((c for c in curve if (c["strategy"], c["freeze"], c["k"]) == (strategy, freeze, k)), None)
 
     def train(images: list[Path], tag: str, freeze: int) -> Path:
         yaml = write_subset(root, images, work / tag)
+        hp = train_hparams(len(images), args.epochs, registry.is_gpu())  # same recipe as the app
         model = YOLO(registry.weights_path(base))
-        model.train(data=str(yaml), epochs=args.epochs, imgsz=640, device=registry.device(),
-                    batch=16 if registry.is_gpu() else 4, workers=4 if registry.is_gpu() else 0,
-                    project=str(out / "runs"), name=tag, exist_ok=True, seed=args.seed, deterministic=True,
-                    plots=False, verbose=False, val=True, patience=max(10, args.epochs // 3),
-                    freeze=freeze or None)
-        return out / "runs" / tag / "weights" / "best.pt"
+        model.train(data=str(yaml), imgsz=640, device=registry.device(),
+                    workers=4 if registry.is_gpu() else 0, project=str(scratch), name=tag, exist_ok=True,
+                    seed=args.seed, deterministic=True, plots=False, verbose=False, val=True,
+                    freeze=freeze or None, **hp)
+        keep = out / "runs" / tag
+        (keep / "weights").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(scratch / tag / "weights" / "best.pt", keep / "weights" / "best.pt")
+        for f in ("results.csv", "args.yaml"):
+            if (scratch / tag / f).exists():
+                shutil.copy2(scratch / tag / f, keep / f)
+        shutil.rmtree(scratch / tag, ignore_errors=True)
+        train_hparams_used[tag] = hp
+        return keep / "weights" / "best.pt"
+
+    train_hparams_used: dict[str, dict] = {}
 
     def record(strategy, freeze, images, best: Path):
         r = evaluate(load_model("detector", str(best)), "detector", args.dataset)
         entry = {"strategy": strategy, "freeze": freeze, "k": len(images), "seed": args.seed, **r,
+                 "train": train_hparams_used.get(best.parent.parent.name, {}),
                  "weights": str(best), "images": [p.name for p in images]}
         curve.append(entry)
         save()
@@ -207,7 +229,7 @@ def _plot(baselines, curve, out: Path, base: str):
     ax.set_xticks(ks)
     ax.set_xticklabels([str(k) for k in ks])
     ax.set_xlabel("labelled images used for fine-tuning")
-    ax.set_ylabel("val mAP50-95")
+    ax.set_ylabel(f"{EVAL_SPLIT} mAP50-95")
     ax.set_title(f"Suggestion quality vs. labelling effort ({Path(base).stem})")
     ax.grid(alpha=0.3)
     ax.legend(fontsize=7)

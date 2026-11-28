@@ -107,7 +107,7 @@ uv pip install -r requirements.txt
 uv pip uninstall opencv-python && uv pip install --reinstall opencv-python-headless==5.1.0.95
 python scripts/download_weights.py --set all
 python -m pytest -q                    # expect: 19 passed
-setsid nohup python -m eval.run_all --profile full > eval_full.log 2>&1 &
+setsid nohup python -u -m eval.run_all --profile full > eval_full.log 2>&1 &   # start it ONCE
 grep -E "^=== |^--- " eval_full.log    # progress: steps started / finished
 ```
 

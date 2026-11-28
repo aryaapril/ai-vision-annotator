@@ -105,7 +105,8 @@ def main():
                     help="box IoU at which a suggestion is good enough without adjusting (human box agreement ~0.8-0.9)")
     ap.add_argument("--costs", type=json.loads, default={}, help='e.g. \'{"draw": 10}\'')
     ap.add_argument("--sessions", type=Path, help="app session log CSV to calibrate the draw cost")
-    ap.add_argument("--app-threshold", type=float, default=0.3, help="the app's default slider value")
+    ap.add_argument("--app-threshold", type=float, default=0.15,
+                    help="the app's default slider value (chosen from this sweep; was 0.3 before)")
     ap.add_argument("--tag", default=None)
     args = ap.parse_args()
 
