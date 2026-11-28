@@ -1,0 +1,24 @@
+# One command:  docker compose up
+# then open     http://localhost:8000
+services:
+  annotator:
+    build:
+      context: .
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cpu
+        MODEL_SET: cpu
+    image: ai-vision-annotator:cpu
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      DEVICE: ${DEVICE:-auto}
+      PRELOAD_MODELS: "1"
+    volumes:
+      - annotator-data:/data              # projects, images, annotations, logs
+      - ./eval/results:/app/eval/results  # evaluation outputs land on the host
+      - ./eval/data:/app/eval/data        # evaluation datasets (downloaded once)
+    shm_size: 2gb
+    restart: unless-stopped
+
+volumes:
+  annotator-data:

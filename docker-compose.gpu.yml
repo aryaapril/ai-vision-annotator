@@ -1,0 +1,17 @@
+# GPU override (needs the NVIDIA Container Toolkit on the host):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+services:
+  annotator:
+    build:
+      args:
+        TORCH_INDEX_URL: https://pypi.org/simple   # PyPI torch wheels ship with CUDA
+        MODEL_SET: gpu
+    image: ai-vision-annotator:gpu
+    shm_size: 16gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
