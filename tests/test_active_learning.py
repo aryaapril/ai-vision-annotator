@@ -34,6 +34,21 @@ def test_auto_freeze_rule():
     assert auto_freeze(50) == 0 and auto_freeze(500) == 0
 
 
+def test_train_hparams_small_data_gets_enough_updates():
+    import math
+
+    from app.services.finetune import MIN_OPTIMIZER_STEPS, train_hparams
+
+    for n in (8, 10, 25, 50, 100, 1052):
+        hp = train_hparams(n, 50, gpu=True)
+        assert hp["nbs"] == hp["batch"]  # one weight update per batch, no accumulation
+        assert math.ceil(n / hp["batch"]) >= 2  # at least two batches per epoch
+        assert math.ceil(n / hp["batch"]) * hp["epochs"] >= MIN_OPTIMIZER_STEPS
+        assert hp["epochs"] >= 50
+    assert train_hparams(1052, 50, gpu=True)["epochs"] == 50  # large data: schedule unchanged
+    assert train_hparams(10, 50, gpu=True) == {"batch": 5, "nbs": 5, "epochs": 150, "patience": 50}
+
+
 def test_migration_adds_new_columns(tmp_path):
     """A database created before active learning existed gets the new columns."""
     from app import db as dbmod
