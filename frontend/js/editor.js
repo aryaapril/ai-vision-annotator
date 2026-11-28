@@ -29,7 +29,8 @@ export async function renderEditor(root, pid, iid, nav) {
   const prefs = loadPrefs();
   const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 
-  const [project, images] = await Promise.all([api.getProject(pid), api.listImages(pid)]);
+  // Image order follows the project's labelling-order setting (upload order or active learning).
+  const [project, images] = await Promise.all([api.getProject(pid), api.listImages(pid, api.getOrder(pid))]);
   if (!images.length) { nav(`#/project/${pid}`); return () => {}; }
   let index = Math.max(0, images.findIndex((i) => i.id === iid));
 

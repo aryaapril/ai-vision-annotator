@@ -89,9 +89,11 @@ function projectCard(p) {
 // ======================================================================= project dashboard
 async function renderProject(pid) {
   let project = await api.getProject(pid);
-  let images = await api.listImages(pid);
+  let order = api.getOrder(pid);
+  let images = await api.listImages(pid, order);
   let filter = "all";
   let pollTimer = null;
+  let rankTimer = null;
   setCrumbs([{ href: "#/", text: "Projects" }, { text: project.name }]);
 
   root.innerHTML = `
@@ -127,6 +129,17 @@ async function renderProject(pid) {
           <h3>Classes</h3>
           <ul class="class-list" id="class-list"></ul>
           <form class="row" id="add-class"><input type="text" id="new-class" placeholder="Add class…" maxlength="100"><button class="btn small">Add</button></form>
+        </div>
+
+        <div class="card">
+          <h3>Labelling order</h3>
+          <div class="seg" id="order" style="margin-bottom:8px">
+            <button data-o="upload">Upload order</button>
+            <button data-o="uncertainty" title="Active learning: images the model is most unsure about come first">Most informative first</button>
+          </div>
+          <p class="muted" style="font-size:12px;margin:0 0 8px">Active learning ranks unlabelled images by the model's uncertainty (entropy of its detections). Labelling those first teaches the fine-tuned model the most. Re-ranked automatically after each fine-tuning.</p>
+          <button class="btn block" id="rank-btn">Rank images now</button>
+          <div class="muted" style="font-size:12px;margin-top:6px" id="rank-status"></div>
         </div>
 
         <div class="card">
@@ -180,6 +193,7 @@ async function renderProject(pid) {
         <img loading="lazy" src="${api.thumbUrl(i.id)}" alt="">
         <button class="del" data-del="${i.id}" title="Delete image">×</button>
         <div class="meta"><span class="dot ${i.status}"></span><span class="name">${esc(i.original_name)}</span>
+          ${order === "uncertainty" && i.uncertainty != null && i.status !== "done" ? `<span title="model uncertainty (bits)" style="color:var(--warn)">H ${i.uncertainty.toFixed(1)}</span>` : ""}
           <span>${i.num_annotations}${i.num_pending ? `+${i.num_pending}?` : ""}</span></div>
       </div>`).join("") : `<div class="empty" style="grid-column:1/-1">No images${filter === "all" ? " yet" : " with this status"}.</div>`;
   }
@@ -230,7 +244,7 @@ async function renderProject(pid) {
     drop.appendChild(input);
     if (ok) toast(`Uploaded ${ok} image${ok === 1 ? "" : "s"}`, "ok");
     if (errors.length) toast(`${errors.length} file(s) skipped: ${errors.slice(0, 3).map((e) => `${e.file} (${e.error})`).join("; ")}`, "error", 8000);
-    images = await api.listImages(pid);
+    images = await api.listImages(pid, order);
     project = await api.getProject(pid);
     renderHead();
     renderThumbs();
@@ -321,7 +335,7 @@ async function renderProject(pid) {
         <div class="row"><b>Run #${r.id}</b><span class="chip ${r.status === "done" ? "ok" : r.status === "failed" ? "" : "warn"}">${r.status}</span>
           ${isActive ? '<span class="chip accent">active</span>' : ""}<span class="spacer"></span>
           ${r.status === "done" && !isActive ? `<button class="btn small" data-activate="${r.id}">activate</button>` : ""}</div>
-        <div class="muted">${r.num_images} images · ${r.epochs} epochs · ${esc(r.base_model)} · ${fmtDate(r.created_at)}</div>
+        <div class="muted">${r.num_images} images · ${r.epochs} epochs · ${r.freeze ? "backbone frozen" : "full network"} · ${esc(r.base_model)} · ${fmtDate(r.created_at)}</div>
         ${r.status === "running" ? `<div class="progress" style="margin-top:6px"><div style="width:${Math.round(r.progress * 100)}%"></div></div>` : ""}
         ${map50 != null ? `<div class="mono">val mAP50 ${(map50 * 100).toFixed(1)} · mAP50-95 ${(map * 100).toFixed(1)}</div>` : ""}
         ${r.message && r.status === "failed" ? `<div style="color:var(--danger)">${esc(r.message)}</div>` : ""}
@@ -346,6 +360,56 @@ async function renderProject(pid) {
     renderRuns();
   };
 
+  // ---------------------------------------------------------------- active learning
+  function renderOrder() {
+    $("#order").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.o === order));
+  }
+  $("#order").addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.dataset.o === order) return;
+    order = b.dataset.o;
+    api.setOrder(pid, order);
+    renderOrder();
+    images = await api.listImages(pid, order);
+    renderThumbs();
+    if (order === "uncertainty" && !images.some((i) => i.uncertainty != null)) {
+      toast("Images are not ranked yet — press “Rank images now”", "info");
+    }
+  });
+  async function pollRank() {
+    const s = await api.rankStatus(pid);
+    const el = $("#rank-status");
+    clearTimeout(rankTimer);
+    if (s.status === "running") {
+      el.textContent = `Ranking… ${s.done}/${s.total} images`;
+      $("#rank-btn").disabled = true;
+      rankTimer = setTimeout(pollRank, 1500);
+      return;
+    }
+    $("#rank-btn").disabled = false;
+    if (s.status === "done") {
+      el.textContent = `Ranked ${s.total - (s.failed || 0)} images (${s.engine} engine).`;
+      images = await api.listImages(pid, order);
+      renderThumbs();
+    } else if (s.status === "failed") {
+      el.textContent = `Ranking failed: ${s.message}`;
+    } else {
+      const n = images.filter((i) => i.uncertainty != null).length;
+      el.textContent = n ? `${n} images have a score.` : "Not ranked yet.";
+    }
+  }
+  $("#rank-btn").onclick = async () => {
+    try {
+      await api.startRank(pid);
+      if (order !== "uncertainty") {
+        order = "uncertainty";
+        api.setOrder(pid, order);
+        renderOrder();
+      }
+      pollRank();
+    } catch (e) { toast(e.message, "error"); }
+  };
+
   // ---------------------------------------------------------------- misc
   $("#annotate").onclick = () => {
     if (!images.length) { toast("Upload some images first", "error"); return; }
@@ -361,9 +425,11 @@ async function renderProject(pid) {
   renderHead();
   renderThumbs();
   renderClasses();
+  renderOrder();
+  pollRank().catch(() => {});
   renderStats().catch(() => {});
   renderRuns().catch(() => {});
-  return () => clearTimeout(pollTimer);
+  return () => { clearTimeout(pollTimer); clearTimeout(rankTimer); };
 }
 
 // ======================================================================= boot

@@ -80,6 +80,8 @@ class Image(Base):
     height: Mapped[int] = mapped_column(Integer)
     # new | in_progress | done
     status: Mapped[str] = mapped_column(String(20), default="new")
+    # Active learning: model uncertainty for this image (higher = label first).
+    uncertainty: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -150,6 +152,7 @@ class FinetuneRun(Base):
     status: Mapped[str] = mapped_column(String(10), default="queued")
     base_model: Mapped[str] = mapped_column(String(200))
     epochs: Mapped[int] = mapped_column(Integer)
+    freeze: Mapped[int] = mapped_column(Integer, default=0)
     num_images: Mapped[int] = mapped_column(Integer, default=0)
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -182,7 +185,24 @@ def init_db(url: str | None = None) -> None:
         cur.close()
 
     Base.metadata.create_all(_engine)
+    _migrate(_engine)
     _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
+
+
+# Columns added after the first release: (table, column, SQL type + default).
+# create_all() never alters existing tables, so older databases get them here.
+_ADDED_COLUMNS = [
+    ("images", "uncertainty", "FLOAT"),
+    ("finetune_runs", "freeze", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
+def _migrate(engine) -> None:
+    with engine.begin() as conn:
+        for table, column, ddl in _ADDED_COLUMNS:
+            cols = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+            if column not in cols:
+                conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def get_session() -> Iterator[Session]:

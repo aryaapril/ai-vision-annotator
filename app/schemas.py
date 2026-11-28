@@ -58,6 +58,7 @@ class ImageOut(ORM):
     width: int
     height: int
     status: str
+    uncertainty: float | None = None
     num_annotations: int = 0
     num_pending: int = 0
 
@@ -195,9 +196,17 @@ class BoxesToMasksResponse(BaseModel):
 
 
 class FinetuneRequest(BaseModel):
-    epochs: int = Field(default=30, ge=1, le=300)
+    epochs: int = Field(default=50, ge=1, le=300)
     imgsz: int = Field(default=640, ge=320, le=1280)
     base_model: str | None = None
+    # Number of leading layers to freeze. None = automatic: freeze the
+    # pretrained backbone (10 layers) when few images are labelled. The rule is
+    # justified by the ablation in eval/finetune_curve.py.
+    freeze: int | None = Field(default=None, ge=0, le=22)
+
+
+class RankRequest(BaseModel):
+    engine: Literal["auto", "detector", "open_vocab", "finetuned"] = "auto"
 
 
 class FinetuneRunOut(ORM):
@@ -205,6 +214,7 @@ class FinetuneRunOut(ORM):
     status: str
     base_model: str
     epochs: int
+    freeze: int
     num_images: int
     progress: float
     metrics: dict

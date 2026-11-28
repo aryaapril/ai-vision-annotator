@@ -29,7 +29,16 @@ from .export import image_path
 log = logging.getLogger(__name__)
 
 MIN_IMAGES = 8
+# Few-shot rule: with little data, keep the COCO-pretrained backbone fixed and
+# only adapt neck + head (fewer trainable weights -> less overfitting). The
+# threshold and the effect are measured in eval/finetune_curve.py (--freeze 0 10).
+BACKBONE_LAYERS = 10  # YOLO11: layers 0-9 are the backbone, 10+ neck and head
+FREEZE_BELOW = 50
 _running = threading.Event()
+
+
+def auto_freeze(num_images: int) -> int:
+    return BACKBONE_LAYERS if num_images < FREEZE_BELOW else 0
 
 
 class FinetuneError(RuntimeError):
@@ -104,16 +113,20 @@ def start(db: Session, project: Project, req: FinetuneRequest) -> FinetuneRun:
         db.commit()
         raise
     run.num_images = n
+    run.freeze = req.freeze if req.freeze is not None else auto_freeze(n)
     db.commit()
     _running.set()
     t = threading.Thread(
-        target=_train, args=(run.id, project.id, str(yaml), str(run_dir), base, req.epochs, req.imgsz), daemon=True
+        target=_train,
+        args=(run.id, project.id, str(yaml), str(run_dir), base, req.epochs, req.imgsz, run.freeze),
+        daemon=True,
     )
     t.start()
     return run
 
 
-def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epochs: int, imgsz: int) -> None:
+def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epochs: int, imgsz: int,
+           freeze: int = 0) -> None:
     db = session_scope()
     run = db.get(FinetuneRun, run_id)
     try:
@@ -142,6 +155,7 @@ def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epo
             name="train",
             exist_ok=True,
             patience=max(10, epochs // 3),
+            freeze=freeze or None,
             plots=True,
             verbose=False,
             seed=0,
@@ -153,8 +167,16 @@ def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epo
         run = db.get(FinetuneRun, run_id)
         run.status, run.progress = "done", 1.0
         run.weights_path = str(best)
-        run.message = "fine-tuned model activated for this project"
+        run.message = "fine-tuned model activated for this project; images re-ranked"
         db.get(Project, project_id).detector_weights = str(best)
+        db.commit()
+        # The model changed, so its uncertainties changed: re-rank the remaining images.
+        from . import active_learning
+
+        try:
+            active_learning.start(project_id)
+        except active_learning.RankError:
+            pass
     except Exception as e:  # noqa: BLE001 - report any failure to the UI
         log.error("fine-tuning failed: %s", traceback.format_exc())
         run = db.get(FinetuneRun, run_id)

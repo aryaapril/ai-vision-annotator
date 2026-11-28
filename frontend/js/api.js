@@ -54,7 +54,11 @@ export const api = {
   updateClass: (pid, cid, name, color) => patch(`/api/projects/${pid}/classes/${cid}`, { name, color }),
   deleteClass: (pid, cid) => del(`/api/projects/${pid}/classes/${cid}`),
 
-  listImages: (pid) => get(`/api/projects/${pid}/images`),
+  listImages: (pid, order = "upload") => get(`/api/projects/${pid}/images?order=${order}`),
+  startRank: (pid) => post(`/api/projects/${pid}/rank`, { engine: "auto" }),
+  rankStatus: (pid) => get(`/api/projects/${pid}/rank`),
+  getOrder: (pid) => localStorage.getItem(`order:${pid}`) || "upload",
+  setOrder: (pid, order) => localStorage.setItem(`order:${pid}`, order),
   uploadImages: (pid, files) => {
     const fd = new FormData();
     for (const f of files) fd.append("files", f, f.name);

@@ -6,7 +6,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image as PILImage
 from PIL import ImageOps, UnidentifiedImageError
@@ -126,9 +126,16 @@ async def upload_images(project_id: int, files: list[UploadFile] = File(...), db
 
 
 @router.get("/projects/{project_id}/images", response_model=list[ImageOut])
-def list_images(project_id: int, db: Session = Depends(get_session)):
+def list_images(
+    project_id: int,
+    order: str = Query("upload", pattern="^(upload|uncertainty)$",
+                       description="upload order, or active learning: most uncertain first, done images last"),
+    db: Session = Depends(get_session),
+):
     get_project_or_404(db, project_id)
-    images = db.scalars(select(Image).where(Image.project_id == project_id).order_by(Image.id)).all()
+    images = list(db.scalars(select(Image).where(Image.project_id == project_id).order_by(Image.id)).all())
+    if order == "uncertainty":
+        images.sort(key=lambda i: (i.status == "done", i.uncertainty is None, -(i.uncertainty or 0.0), i.id))
     rows = db.execute(
         select(Annotation.image_id, Annotation.status, func.count())
         .join(Image)
