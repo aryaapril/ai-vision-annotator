@@ -18,7 +18,7 @@ python -m eval.run_all --summary-only     # rebuild eval/results/summary.md from
 | Profile | Images | Detectors | Segmenters | Fine-tuning | Time on an A6000 |
 |---|---|---|---|---|---|
 | quick | 50 | YOLO11 n/s, YOLO-World s | MobileSAM | 3 epochs | about 15–30 min (CPU) |
-| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | 50 epochs, k = 10…all | about 2–3 h |
+| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | 50 epochs, k = 10…all, random vs active, freeze 0/10 | about 3–4 h |
 
 ## Experiments
 
@@ -52,10 +52,18 @@ relabel, delete, or draw a missing object. It reports action counts (no assumpti
 per-action costs from the literature (documented in the script). The draw cost can be calibrated with the real
 user study (`--sessions`). A sweep over the confidence threshold justifies the app's slider default.
 
-### 4. Fine-tuning learning curve: `finetune_curve.py`
+### 4. Fine-tuning, active learning and freezing: `finetune_curve.py`
 On **African Wildlife** (buffalo and rhino are not COCO classes): COCO detector and YOLO-World as zero-shot
-baselines, against YOLO11 fine-tuned on k = 10, 25, 50, 100 and all training images. It produces
-`learning_curve.png` and per-class AP.
+baselines, against YOLO11 fine-tuned on k = 10, 25, 50, 100 and all training images. Two ablations:
+* **Which images to label** (`--strategies random uncertainty`). Random selection is compared with active
+  learning, using the app's own scoring function (`app/services/active_learning.py`). Both start from the same
+  10 random images. After each round, the model trained so far scores the remaining pool, and the most uncertain
+  images are added until the next k is reached.
+* **Freeze the backbone with few labels?** (`--freeze 0 10`). Training the full network is compared with a frozen
+  YOLO11 backbone. This checks the app's automatic rule (freeze below 50 images).
+
+Finished runs are stored in `curve.json` and skipped on re-runs. The script produces `learning_curve.png` and
+per-class AP.
 
 ### 5. User study, real effort: `analyze_user_study.py`
 See the protocol below. The input is the CSV from the project page (*Download session log*) or the SQLite
@@ -90,13 +98,17 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml build
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml run --rm annotator \
     python -m eval.run_all --profile full
 
-# Option B, plain Python (always works on a GPU machine with PyTorch):
-python -m venv .venv && source .venv/bin/activate
-pip install torch torchvision          # CUDA build from PyPI
-pip install -r requirements.txt
+# Option B, plain Python (works on any GPU machine, no admin rights needed):
+curl -LsSf https://astral.sh/uv/install.sh | sh && source $HOME/.local/bin/env
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install torch==2.15.0 torchvision==0.29.2          # CUDA build from PyPI
+uv pip install -r requirements.txt
+# Servers without a display (error "libGL.so.1: cannot open shared object file"):
+uv pip uninstall opencv-python && uv pip install --reinstall opencv-python-headless==5.1.0.95
 python scripts/download_weights.py --set all
-nohup python -m eval.run_all --profile full > eval_full.log 2>&1 &
-tail -f eval_full.log
+python -m pytest -q                    # expect: 19 passed
+setsid nohup python -m eval.run_all --profile full > eval_full.log 2>&1 &
+grep -E "^=== |^--- " eval_full.log    # progress: steps started / finished
 ```
 
 Then copy back `eval/results/` (it's small: JSON, CSV, PNG; the large weights are git-ignored) and commit it.

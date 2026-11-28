@@ -27,7 +27,7 @@ PROFILES = {
         "segmenters": ["mobile_sam.pt"],
         "seg_instances": 100,
         "effort_model": "yolo11s.pt",
-        "finetune": {"ks": ["10", "all"], "epochs": 3},
+        "finetune": {"ks": ["10", "20", "all"], "epochs": 3, "freeze": ["0", "10"]},
     },
     "full": {
         "n": 500,
@@ -36,7 +36,7 @@ PROFILES = {
         "segmenters": ["mobile_sam.pt", "sam2.1_t.pt", "sam2.1_b.pt", "sam2.1_l.pt"],
         "seg_instances": 1000,
         "effort_model": "yolo11x.pt",
-        "finetune": {"ks": ["10", "25", "50", "100", "all"], "epochs": 50},
+        "finetune": {"ks": ["10", "25", "50", "100", "all"], "epochs": 50, "freeze": ["0", "10"]},
     },
 }
 
@@ -114,8 +114,11 @@ def main():
 
         if "finetune" not in args.skip:
             ft = P["finetune"]
-            run("fine-tuning curve", ["eval.finetune_curve", "--dataset", "wildlife", "--epochs", str(ft["epochs"]),
-                                      "--ks", *ft["ks"]], RESULTS_DIR / "finetune" / "wildlife" / "learning_curve.png", args.force, log)
+            # Always invoked: the script itself skips (strategy, freeze, k) runs already in curve.json.
+            run("fine-tuning curve + active learning + freeze ablation",
+                ["eval.finetune_curve", "--dataset", "wildlife", "--epochs", str(ft["epochs"]), "--ks", *ft["ks"],
+                 "--strategies", "random", "uncertainty", "--freeze", *ft["freeze"]],
+                Path("/nonexistent"), True, log)
 
     write_summary(args.profile, log)
 
@@ -187,9 +190,12 @@ def write_summary(profile: str, log: list) -> None:
                  **ft["baselines"]["coco_detector"]["per_class"]},
                 {"setting": "YOLO-World (zero-shot)", "mAP50-95": ft["baselines"]["open_vocab"]["mAP50-95"],
                  **ft["baselines"]["open_vocab"]["per_class"]}]
-        rows += [{"setting": f"fine-tuned on {c['k']} images", "mAP50-95": c["mAP50-95"], **c["per_class"]} for c in ft["curve"]]
+        curve = sorted(ft["curve"], key=lambda c: (c.get("strategy", "random"), c.get("freeze", 0), c["k"]))
+        rows += [{"setting": f"{c.get('strategy', 'random')} · {'frozen backbone' if c.get('freeze') else 'full network'}"
+                             f" · {c['k']} images", "mAP50-95": c["mAP50-95"], **c["per_class"]} for c in curve]
         classes = list(ft["baselines"]["coco_detector"]["per_class"])
         parts += ["## Fine-tuning case study (African Wildlife, val split)\n",
+                  "Selection strategy (random vs active learning) x backbone freezing x number of labelled images.\n",
                   md_table(rows, ["setting", "mAP50-95", *classes], {k: "{:.3f}" for k in ["mAP50-95", *classes]}), ""]
 
     us = sorted((R / "user_study").glob("*/user_study.md")) if (R / "user_study").exists() else []

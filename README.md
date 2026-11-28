@@ -27,7 +27,7 @@ Pascal VOC**, together with the images.
 | `app/main.py` | FastAPI application, serves the API and the frontend |
 | `app/routers/` | REST endpoints: projects and export, images and annotations, AI, statistics |
 | `app/ai/` | Model wrappers (detector, open-vocabulary detector, SAM), model registry, class-name mapping |
-| `app/services/` | Exporters (COCO / YOLO / VOC) and the background fine-tuning worker |
+| `app/services/` | Detection engine routing, active-learning ranking, exporters (COCO / YOLO / VOC), background fine-tuning worker |
 | `app/db.py`, `app/schemas.py` | SQLite schema (SQLAlchemy) and API models (Pydantic) |
 | `frontend/` | Single-page app in plain JavaScript: canvas editor, review workflow, effort tracker |
 | `eval/` | Reproducible evaluation: datasets, detection, segmentation, effort, fine-tuning, user study |
@@ -61,7 +61,7 @@ python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Script
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu   # or a CUDA build
 pip install -r requirements.txt
 uvicorn app.main:app                                     # http://localhost:8000
-pytest                                                   # 19 tests
+pytest                                                   # 26 tests
 ```
 
 **Accounts / API keys:** none. All models run locally.
@@ -82,7 +82,10 @@ Optional environment variables: `DEVICE` (`auto`/`cpu`/`cuda`), `DETECTOR_MODEL`
 6. `Ctrl+Enter` marks the image done and opens the next one. Everything autosaves, and `Ctrl+Z` undoes.
 7. **Fine-tune** (optional): with 8 or more images marked done, *Start fine-tuning* on the project page trains
    YOLO11 on your labels. The project then uses that model automatically.
-8. **Export** COCO / YOLO / YOLO-seg / VOC as a zip with the images.
+8. **Active learning** (optional): under *Labelling order*, choose *Most informative first* and press *Rank images
+   now*. The images the model is least sure about are then offered first, and they are re-ranked after every
+   fine-tuning.
+9. **Export** COCO / YOLO / YOLO-seg / VOC as a zip with the images.
 
 | Editor tool | Key | Purpose |
 |---|---|---|
@@ -121,9 +124,11 @@ All numbers in the report come from `eval/`. Each script uses the same model cla
 | Single-click ambiguity | Among SAM's 3 candidates, the largest mask within 0.05 of the best score is chosen (whole object rather than a part); evaluated against plain argmax |
 | Review workflow | Suggestions are stored as `pending` until a human accepts them; a confidence slider and `Tab` review order (most confident first); unreviewed suggestions are excluded from exports |
 | Fine-tuning | Transfer learning of COCO-pretrained YOLO11 on the images marked done (deterministic 80/20 split) in a background thread; the best checkpoint is activated for the project |
+| Few-shot rule | With fewer than 50 labelled images, the pretrained backbone (layers 0–9) is frozen and only neck and head are trained, which reduces overfitting; chosen by a freeze ablation (0 vs 10 layers) over 10–1,052 images |
+| Active learning | Uncertainty sampling: each unlabelled image is scored by the summed binary entropy of the current model's detection confidences (≥ 0.1); the most uncertain images are labelled first and re-ranked after each fine-tuning. Evaluated against random selection at 10 / 25 / 50 / 100 labelled images |
 | Export | COCO JSON (boxes + polygons), YOLO detect, YOLO segment, Pascal VOC, always zipped with the images |
 | Effort logging | Per image visit: active time (idle > 30 s and hidden tabs excluded), clicks, keystrokes, created / edited / deleted objects, AI suggestions accepted / rejected, separately for *Manual* and *AI-assisted* mode |
-| Evaluation | Detection mAP (pycocotools) on COCO val2017 and LVIS v1 (federated, rare / common / frequent); SAM mIoU and NoC@85/90 against a manual-polygon baseline; simulated annotator effort; fine-tuning learning curve; user study with bootstrap CIs and a permutation test; failure cases rendered for each experiment |
+| Evaluation | Detection mAP (pycocotools) on COCO val2017 and LVIS v1 (federated, rare / common / frequent); SAM mIoU and NoC@85/90 against a manual-polygon baseline; simulated annotator effort; fine-tuning learning curves (random vs active selection, frozen vs full backbone); user study with bootstrap CIs and a permutation test; failure cases rendered for each experiment |
 
 ## Models and references
 
