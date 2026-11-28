@@ -1,0 +1,21 @@
+# Runtime dependencies (tested versions). PyTorch is installed separately
+# (CPU or CUDA wheel) - see Dockerfile / README.
+ultralytics==8.4.219
+clip @ git+https://github.com/ultralytics/CLIP.git
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.9
+pydantic==2.14.4
+python-multipart==0.0.34
+pillow==13.0.0
+numpy==2.5.4
+opencv-python==5.1.0.95
+pycocotools==2.0.11
+
+# Evaluation
+matplotlib==3.11.2
+pandas==3.1.1
+
+# Tests
+pytest==9.2.0
+httpx==0.28.1

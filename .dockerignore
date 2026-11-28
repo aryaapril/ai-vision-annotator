@@ -1,0 +1,14 @@
+.git
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+data
+weights
+eval/data
+eval/results
+runs
+*.zip
+.vscode
+.idea

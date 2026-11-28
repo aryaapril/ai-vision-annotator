@@ -1,0 +1,69 @@
+"""FastAPI application entry point.
+
+Run locally:   uvicorn app.main:app --reload
+Run in Docker: docker compose up
+"""
+from __future__ import annotations
+
+import logging
+import threading
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import __version__
+from .ai import registry
+from .config import settings
+from .db import init_db
+from .routers import ai, images, projects, stats
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("annotator")
+
+
+def _preload() -> None:
+    for name, loader in (("detector", registry.detector), ("segmenter", registry.segmenter),
+                         ("open_vocab", registry.open_vocab)):
+        try:
+            loader()
+            log.info("preloaded %s", name)
+        except Exception:  # noqa: BLE001 - app must still start
+            log.exception("could not preload %s", name)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    log.info("data dir: %s | device: %s", settings.data_dir, registry.device())
+    if settings.preload_models:
+        threading.Thread(target=_preload, daemon=True).start()
+    yield
+
+
+app = FastAPI(
+    title="AI Vision Annotator",
+    version=__version__,
+    description="AI-assisted image annotation: detector pre-labelling, SAM click-to-segment, "
+    "human-in-the-loop fine-tuning, COCO/YOLO/VOC export.",
+    lifespan=lifespan,
+)
+
+app.include_router(projects.router)
+app.include_router(images.router)
+app.include_router(ai.router)
+app.include_router(stats.router)
+
+
+@app.get("/api/health", tags=["meta"])
+def health():
+    return {"status": "ok", "version": __version__}
+
+
+app.mount("/static", StaticFiles(directory=settings.frontend_dir), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(settings.frontend_dir / "index.html")

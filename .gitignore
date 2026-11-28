@@ -1,0 +1,16 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+weights/
+eval/data/
+runs/
+*.zip
+.vscode/
+.idea/
+.DS_Store
+# eval results are kept (they are part of the submission), except heavy artefacts
+eval/results/**/*.pt
+eval/results/**/finetune/**/weights/
