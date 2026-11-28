@@ -1,0 +1,162 @@
+import io
+import json
+import zipfile
+from xml.etree import ElementTree as ET
+
+from conftest import make_image
+
+
+def upload(client, pid, files):
+    return client.post(f"/api/projects/{pid}/images", files=[("files", f) for f in files])
+
+
+def test_health(client):
+    assert client.get("/api/health").json()["status"] == "ok"
+
+
+def test_project_crud(client):
+    r = client.post("/api/projects", json={"name": "P", "classes": ["a", "b", "A"]})
+    p = r.json()
+    assert [c["name"] for c in p["classes"]] == ["a", "b"]  # case-insensitive dedupe
+    assert client.patch(f"/api/projects/{p['id']}", json={"name": "P2"}).json()["name"] == "P2"
+    assert client.post(f"/api/projects/{p['id']}/classes", json={"name": "B"}).status_code == 409
+    c = client.post(f"/api/projects/{p['id']}/classes", json={"name": "c", "color": "#112233"}).json()
+    assert c["color"] == "#112233"
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+    assert client.get(f"/api/projects/{p['id']}").status_code == 404
+
+
+def test_upload_validation_and_zip(client, project):
+    pid = project["id"]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("a/one.jpg", make_image())
+        zf.writestr("two.png", make_image(fmt="PNG"))
+        zf.writestr("__MACOSX/._one.jpg", b"junk")
+        zf.writestr("notes.txt", b"ignored")
+    r = upload(client, pid, [
+        ("x.jpg", make_image(), "image/jpeg"),
+        ("bad.jpg", b"not an image", "image/jpeg"),
+        ("doc.pdf", b"%PDF", "application/pdf"),
+        ("batch.zip", buf.getvalue(), "application/zip"),
+    ]).json()
+    assert len(r["created"]) == 3
+    assert {e["file"] for e in r["errors"]} == {"bad.jpg", "doc.pdf"}
+    imgs = client.get(f"/api/projects/{pid}/images").json()
+    assert len(imgs) == 3
+    assert client.get(f"/api/images/{imgs[0]['id']}/file").status_code == 200
+    assert client.get(f"/api/images/{imgs[0]['id']}/thumb").status_code == 200
+
+
+def test_exif_orientation_is_baked_in(client, project):
+    # Orientation 6 = rotate 90° CW: a 320x240 file must be shown as 240x320.
+    r = upload(client, project["id"], [("rot.jpg", make_image(320, 240, exif_orientation=6), "image/jpeg")]).json()
+    img = r["created"][0]
+    assert (img["width"], img["height"]) == (240, 320)
+
+
+def _seed(client, project):
+    pid = project["id"]
+    img = upload(client, pid, [("s.jpg", make_image(400, 300), "image/jpeg")]).json()["created"][0]
+    person, car, helmet = (c["id"] for c in project["classes"])
+    anns = [
+        {"class_id": person, "kind": "bbox", "bbox": [10, 20, 100, 50]},
+        {"class_id": car, "kind": "polygon", "polygon": [[[200, 100], [300, 100], [300, 200], [200, 200]]]},
+        {"class_id": helmet, "kind": "bbox", "bbox": [50, 50, 20, 20], "status": "pending", "score": 0.4, "source": "open_vocab"},
+        {"class_id": person, "kind": "bbox", "bbox": [390, 290, 50, 50]},  # partially outside -> clipped
+    ]
+    r = client.put(f"/api/images/{img['id']}/annotations", json={"annotations": anns})
+    assert r.status_code == 200, r.text
+    return img, r.json()
+
+
+def test_annotations_roundtrip(client, project):
+    img, saved = _seed(client, project)
+    assert len(saved) == 4
+    assert saved[1]["bbox"] == [200, 100, 100, 100]  # derived from polygon
+    assert saved[3]["bbox"] == [390, 290, 10, 10]  # clipped to image
+    got = client.get(f"/api/images/{img['id']}/annotations").json()
+    assert [a["status"] for a in got] == ["accepted", "accepted", "pending", "accepted"]
+    assert client.get(f"/api/images/{img['id']}").json()["status"] == "in_progress"
+
+
+def test_annotation_validation(client, project):
+    img, _ = _seed(client, project)
+    other = client.post("/api/projects", json={"name": "other", "classes": ["x"]}).json()
+    bad_class = {"annotations": [{"class_id": other["classes"][0]["id"], "kind": "bbox", "bbox": [0, 0, 5, 5]}]}
+    assert client.put(f"/api/images/{img['id']}/annotations", json=bad_class).status_code == 422
+    bad_poly = {"annotations": [{"kind": "polygon", "polygon": [[[0, 0], [1, 1]]]}]}
+    assert client.put(f"/api/images/{img['id']}/annotations", json=bad_poly).status_code == 422
+    bad_bbox = {"annotations": [{"kind": "bbox", "bbox": [0, 0, 5]}]}
+    assert client.put(f"/api/images/{img['id']}/annotations", json=bad_bbox).status_code == 422
+
+
+def _zip(client, pid, fmt, **params):
+    q = "&".join(f"{k}={str(v).lower()}" for k, v in params.items())
+    r = client.get(f"/api/projects/{pid}/export?format={fmt}&{q}")
+    assert r.status_code == 200, r.text
+    return zipfile.ZipFile(io.BytesIO(r.content))
+
+
+def test_export_coco(client, project):
+    from pycocotools.coco import COCO
+
+    _seed(client, project)
+    zf = _zip(client, project["id"], "coco")
+    names = zf.namelist()
+    assert "annotations.json" in names and any(n.startswith("images/") for n in names)
+    data = json.loads(zf.read("annotations.json"))
+    assert [c["name"] for c in data["categories"]] == ["person", "car", "helmet"]
+    assert len(data["annotations"]) == 3  # pending suggestion excluded by default
+    poly = next(a for a in data["annotations"] if a["segmentation"])
+    assert poly["area"] == 10000
+    # the official COCO API must be able to load it
+    tmp = zf.extract("annotations.json", path=__import__("tempfile").mkdtemp())
+    coco = COCO(tmp)
+    assert len(coco.getAnnIds()) == 3
+    with_pending = json.loads(_zip(client, project["id"], "coco", include_pending=True).read("annotations.json"))
+    assert len(with_pending["annotations"]) == 4
+
+
+def test_export_yolo_and_voc(client, project):
+    _seed(client, project)
+    zf = _zip(client, project["id"], "yolo")
+    label = next(n for n in zf.namelist() if n.startswith("labels/") and n.endswith(".txt"))
+    lines = zf.read(label).decode().splitlines()
+    assert len(lines) == 3
+    cls, cx, cy, w, h = lines[0].split()
+    assert cls == "0" and abs(float(cx) - 60 / 400) < 1e-4 and abs(float(w) - 100 / 400) < 1e-4
+    assert b"names:" in zf.read("data.yaml")
+
+    seg = _zip(client, project["id"], "yolo-seg")
+    seg_lines = seg.read(label).decode().splitlines()
+    assert len(seg_lines[1].split()) == 1 + 2 * 4
+
+    voc = _zip(client, project["id"], "voc")
+    xml = next(n for n in voc.namelist() if n.endswith(".xml"))
+    root = ET.fromstring(voc.read(xml))
+    assert len(root.findall("object")) == 3
+    bb = root.find("object/bndbox")
+    assert bb.find("xmin").text == "11" and bb.find("xmax").text == "110"
+
+    assert client.get(f"/api/projects/{project['id']}/export?format=xyz").status_code == 422
+
+
+def test_sessions_and_stats(client, project):
+    img, _ = _seed(client, project)
+    base = {"started_at": "2026-01-01T10:00:00Z", "ended_at": "2026-01-01T10:01:00Z"}
+    client.post(f"/api/images/{img['id']}/sessions", json={**base, "mode": "manual", "active_seconds": 60, "clicks": 40, "created": 4, "final_objects": 4})
+    client.post(f"/api/images/{img['id']}/sessions", json={**base, "mode": "assisted", "active_seconds": 20, "clicks": 10, "ai_suggested": 5, "ai_accepted": 4, "ai_rejected": 1, "final_objects": 4})
+    s = client.get(f"/api/projects/{project['id']}/stats").json()
+    assert s["manual"]["seconds_per_object"] == 15
+    assert s["assisted"]["seconds_per_object"] == 5
+    assert s["speedup"]["time_per_object"] == 3
+    assert s["assisted"]["ai_acceptance_rate"] == 0.8
+    csv = client.get(f"/api/projects/{project['id']}/sessions.csv").text
+    assert csv.splitlines()[0].startswith("id,image_id,mode")
+
+
+def test_finetune_requires_done_images(client, project):
+    r = client.post(f"/api/projects/{project['id']}/finetune", json={"epochs": 1})
+    assert r.status_code == 409
+    assert "at least" in r.json()["detail"]

@@ -1,0 +1,56 @@
+"""End-to-end AI tests with the real (small) models. Skipped with SKIP_MODEL_TESTS=1."""
+import os
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.skipif(os.getenv("SKIP_MODEL_TESTS") == "1", reason="model tests disabled")
+
+
+@pytest.fixture(scope="module")
+def bus(client):
+    import ultralytics
+
+    data = (Path(ultralytics.__file__).parent / "assets" / "bus.jpg").read_bytes()
+    p = client.post("/api/projects", json={"name": "AI", "classes": ["person", "bus", "shoe"]}).json()
+    img = client.post(f"/api/projects/{p['id']}/images", files=[("files", ("bus.jpg", data, "image/jpeg"))]).json()
+    return p, img["created"][0]
+
+
+def test_status(client):
+    s = client.get("/api/ai/status").json()
+    assert s["device"] in ("cpu", "cuda:0")
+    assert set(s["models"]) == {"detector", "open_vocab", "segmenter"}
+
+
+def test_detect_auto_is_hybrid(client, bus):
+    p, img = bus
+    r = client.post(f"/api/images/{img['id']}/ai/detect", json={"conf": 0.25})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["engine"] == "hybrid"  # person/bus are COCO, shoe is not
+    by_cls = {c["name"]: c["id"] for c in p["classes"]}
+    labels = [s["class_id"] for s in d["suggestions"]]
+    assert by_cls["bus"] in labels and labels.count(by_cls["person"]) >= 3
+    assert {s["source"] for s in d["suggestions"]} <= {"detector", "open_vocab"}
+
+
+def test_detect_with_masks(client, bus):
+    _, img = bus
+    d = client.post(f"/api/images/{img['id']}/ai/detect", json={"conf": 0.5, "engine": "detector", "with_masks": True}).json()
+    assert d["suggestions"] and all(s["polygon"] for s in d["suggestions"])
+
+
+def test_segment_click_and_box(client, bus):
+    _, img = bus
+    assert client.post(f"/api/images/{img['id']}/ai/precompute").status_code == 200
+    r = client.post(f"/api/images/{img['id']}/ai/segment", json={"points": [[740, 630]], "labels": [1]}).json()
+    assert r["polygon"] and r["score"] > 0.5
+    # whole-object heuristic: must pick a larger candidate than plain argmax would
+    # (argmax = 68 px tall jacket patch; heuristic = 105 px torso on MobileSAM)
+    assert r["bbox"][3] > 90
+    r = client.post(f"/api/images/{img['id']}/ai/segment", json={"box": [670, 389, 810, 879]}).json()
+    assert r["polygon"] and r["bbox"][3] > 350
+    assert client.post(f"/api/images/{img['id']}/ai/segment", json={}).status_code == 422
+    b = client.post(f"/api/images/{img['id']}/ai/boxes-to-masks", json={"boxes": [[670, 389, 140, 490], [52, 398, 196, 509]]}).json()
+    assert len(b["polygons"]) == 2 and all(b["polygons"])
