@@ -5,17 +5,24 @@ same base model, same schedule from the app (train_hparams); only ONE setting
 changes per run. Selection is on the VALIDATION split (val mAP50-95 per epoch,
 from Ultralytics' results.csv); the test split stays untouched for the curve.
 
-    ultralytics_warmup  previous app recipe: Ultralytics' 3-epoch warmup (12 steps here)
-    app                 current app recipe (train_hparams): warmup >= 100 steps
-    app_low_lr          app + 6x smaller AdamW learning rate (2e-4)
-    app_frozen          app + frozen backbone (layers 0-9), as the app does below 50 images
+    ultralytics_warmup   update every batch, Ultralytics' 3-epoch warmup (12 steps here)
+    app                  update every batch, warmup >= 100 steps, Ultralytics' auto lr (1.25e-3)
+    app_low_lr / _1e-4 / _5e-5   same with a fixed, smaller AdamW learning rate
+    app_frozen           warmup >= 100 steps + frozen backbone (layers 0-9)
+    ultralytics_default  plain Ultralytics defaults (accumulate to 64 images, 3-epoch warmup)
 
-    python -m eval.finetune_recipe            # ~30-40 min on an RTX A6000 with yolo11x
+Note: Ultralytics copies the classifier rows of class names that exist in COCO
+(elephant, zebra), so epoch 1 already scores well; a good recipe must keep that
+and learn buffalo and rhino on top.
+
+    python -m eval.finetune_recipe            # ~2-3 min per config on an RTX A6000 with yolo11x
+                                              # (configs already in the results file are skipped)
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 import random
 import shutil
@@ -26,12 +33,27 @@ from pathlib import Path
 from .common import DATA_DIR, environment, results_dir, save_json
 from .finetune_curve import write_subset
 
+def _adamw(lr: float) -> dict:
+    # an explicit optimizer also needs warmup_bias_lr=0, otherwise Ultralytics starts the bias lr at 0.1
+    return {"optimizer": "AdamW", "lr0": lr, "warmup_bias_lr": 0.0}
+
+
 CONFIGS = {
     "ultralytics_warmup": {"warmup_epochs": 3.0},
     "app": {},
-    # an explicit optimizer also needs warmup_bias_lr=0, otherwise Ultralytics starts the bias lr at 0.1
-    "app_low_lr": {"optimizer": "AdamW", "lr0": 0.0002, "warmup_bias_lr": 0.0},
+    "app_low_lr": _adamw(0.0002),
     "app_frozen": {"freeze": 10},
+    # round 2: plain Ultralytics defaults (accumulate to a nominal batch of 64, 3-epoch warmup)
+    # and two lower learning rates
+    "ultralytics_default": {"nbs": 64, "warmup_epochs": 3.0},
+    "app_lr_1e-4": _adamw(0.0001),
+    "app_lr_5e-5": _adamw(0.00005),
+}
+LABELS = {
+    "ultralytics_warmup": "3-epoch warmup", "app": "warmup >= 100 steps, lr 1.25e-3 (auto)",
+    "app_low_lr": "warmup >= 100 steps, lr 2e-4", "app_frozen": "warmup >= 100 steps, frozen backbone",
+    "ultralytics_default": "Ultralytics defaults (nbs 64)", "app_lr_1e-4": "warmup >= 100 steps, lr 1e-4",
+    "app_lr_5e-5": "warmup >= 100 steps, lr 5e-5",
 }
 
 
@@ -51,6 +73,7 @@ def main():
     ap.add_argument("--configs", nargs="+", default=list(CONFIGS), choices=list(CONFIGS))
     ap.add_argument("--base", default=None, help="base detector (default: app default for this device)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--force", action="store_true", help="re-run configs that are already in the results file")
     args = ap.parse_args()
 
     from ultralytics import YOLO
@@ -69,9 +92,15 @@ def main():
     yaml = write_subset(root, images, DATA_DIR / "_finetune_work" / f"recipe_k{args.k}")
     hp = train_hparams(len(images), 50, registry.is_gpu())
 
-    results = {}
+    path = out / f"recipe_k{args.k}.json"
+    old = json.loads(path.read_text()) if path.exists() else {}
+    same = old.get("base") == base and old.get("seed") == args.seed and old.get("images") == [p.name for p in images]
+    results = old.get("results", {}) if same else {}
     for name in args.configs:
         cfg = {**hp, **CONFIGS[name]}
+        if name in results and results[name].get("settings") == cfg and not args.force:
+            print(f"skip {name} (done)", flush=True)
+            continue
         print(f"=== {name}: {cfg}", flush=True)
         t0 = time.time()
         YOLO(registry.weights_path(base)).train(
@@ -83,7 +112,7 @@ def main():
         results[name] = r
         shutil.rmtree(scratch / f"recipe_{name}", ignore_errors=True)
         save_json({"base": base, "k": args.k, "seed": args.seed, "images": [p.name for p in images],
-                   "results": results, "environment": environment()}, out / f"recipe_k{args.k}.json")
+                   "results": results, "environment": environment()}, path)
         print(f"RESULT {name:20s} best {r['best']:.3f} (epoch {r['best_epoch']}) last {r['last']:.3f} "
               f"| cls loss {r['train_cls_loss'][0]:.2f} -> {r['train_cls_loss'][-1]:.2f} | {r['minutes']} min",
               flush=True)
@@ -97,13 +126,13 @@ def _plot(results: dict, path: Path, base: str, k: int):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    colors = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # categorical slots 1-4, fixed order
-    labels = {"ultralytics_warmup": "3-epoch warmup (previous)", "app": "warmup >= 100 steps (app)",
-              "app_low_lr": "app + low learning rate", "app_frozen": "app + frozen backbone"}
-    fig, ax = plt.subplots(figsize=(6.5, 4.0))
-    for (name, r), c in zip(results.items(), colors):
+    # categorical palette, fixed order; a colour follows the config, not its rank
+    colors = dict(zip(CONFIGS, ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]))
+    fig, ax = plt.subplots(figsize=(7.0, 4.2))
+    for name in [n for n in CONFIGS if n in results]:
+        r = results[name]
         y = r["val_mAP50-95"]
-        ax.plot(range(1, len(y) + 1), y, color=c, lw=2, label=f"{labels[name]}: best {r['best']:.2f}")
+        ax.plot(range(1, len(y) + 1), y, color=colors[name], lw=2, label=f"{LABELS[name]}: best {r['best']:.2f}")
     ax.set_xlabel("epoch")
     ax.set_ylabel("validation mAP50-95")
     ax.set_title(f"Fine-tuning recipe, {k} labelled images ({Path(base).stem})")
