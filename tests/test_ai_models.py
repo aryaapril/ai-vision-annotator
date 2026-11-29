@@ -96,3 +96,22 @@ def test_segment_click_and_box(client, bus):
     assert client.post(f"/api/images/{img['id']}/ai/segment", json={}).status_code == 422
     b = client.post(f"/api/images/{img['id']}/ai/boxes-to-masks", json={"boxes": [[670, 389, 140, 490], [52, 398, 196, 509]]}).json()
     assert len(b["polygons"]) == 2 and all(b["polygons"])
+
+
+def test_open_vocab_class_changes_are_consistent():
+    """Changing the class list reuses one cached CLIP text encoder, and switching back to a vocabulary
+    gives exactly the same detections as before (no state leaks between vocabularies)."""
+    import ultralytics
+
+    from app.ai import registry
+
+    ov = registry.open_vocab()
+    img = str(Path(ultralytics.__file__).parent / "assets" / "bus.jpg")
+    first, _ = ov.predict(img, labels=["person", "bus"], conf=0.1)
+    ov.predict(img, labels=["shoe", "window", "wheel"], conf=0.1)
+    clip_obj = ov._clip
+    again, _ = ov.predict(img, labels=["person", "bus"], conf=0.1)
+    assert ov._clip is clip_obj  # loaded once, not per vocabulary change
+    assert [(d.label, [round(v, 1) for v in d.bbox], round(d.score, 4)) for d in first] == \
+           [(d.label, [round(v, 1) for v in d.bbox], round(d.score, 4)) for d in again]
+    assert {d.label for d in first} >= {"person", "bus"}

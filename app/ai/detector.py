@@ -88,7 +88,31 @@ class OpenVocabDetector:
         self.model = YOLOWorld(weights)
         self.quantize = 16 if device.startswith("cuda") else None
         self._vocab: tuple[str, ...] | None = None
+        self._clip = None  # CLIP text encoder, loaded once (see _set_vocab)
         self._lock = threading.Lock()
+
+    def _set_vocab(self, vocab: list[str]) -> None:
+        """Equivalent to YOLOWorld.set_classes (WorldModel.get_text_pe, full precision), except that the
+        CLIP text encoder is loaded once and kept here. Ultralytics' default reloads it from disk on every
+        vocabulary change (reading the ~350 MB file to verify it), which ran out of memory on a 16 GB
+        laptop when a class was added. It is kept outside the detector network on purpose (Ultralytics' own
+        cache option stores it inside, where FP16 inference would convert it too), and it runs on the CPU
+        in full precision: OpenAI's CLIP loader keeps FP16 weights on a GPU, so with the default the
+        precision depended on which device the detector was on at that moment. Encoding a few class
+        names takes milliseconds; the detector forward pass moves the embeddings to its own device."""
+        import torch
+        from ultralytics.nn.text_model import build_text_model
+
+        world = self.model.model
+        if self._clip is None:
+            self._clip = build_text_model("clip:ViT-B/32", device=torch.device("cpu"))
+        tokens = self._clip.tokenize(vocab)
+        feats = [self._clip.encode_text(t).detach() for t in tokens.split(80)]
+        feats = feats[0] if len(feats) == 1 else torch.cat(feats, dim=0)
+        world.txt_feats = feats.reshape(-1, len(vocab), feats.shape[-1])
+        world.model[-1].nc = len(vocab)
+        world.names = list(vocab)
+        self.model.predictor = None
 
     def predict(
         self, image, labels: list[str], conf: float = 0.05, iou: float = 0.6, imgsz: int = 640
@@ -98,7 +122,7 @@ class OpenVocabDetector:
         vocab = tuple(labels)
         with self._lock:
             if vocab != self._vocab:
-                self.model.set_classes(list(vocab))
+                self._set_vocab(list(vocab))
                 self._vocab = vocab
             t0 = time.perf_counter()
             res = self.model.predict(

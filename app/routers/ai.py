@@ -31,6 +31,16 @@ from .images import get_image_or_404
 from .projects import get_project_or_404
 
 log = logging.getLogger(__name__)
+
+
+def model_error(e: Exception) -> str:
+    """Readable message for the editor: MemoryError and friends have an empty str()."""
+    if isinstance(e, MemoryError):
+        return ("AI model error: out of memory. Close other programs, or start the app with the smaller "
+                "default models (without the DETECTOR_MODEL/... settings).")
+    return f"AI model error: {type(e).__name__}: {e}" if str(e) else f"AI model error: {type(e).__name__}"
+
+
 router = APIRouter(prefix="/api", tags=["ai"])
 
 
@@ -71,7 +81,7 @@ def detect(image_id: int, req: DetectRequest, db: Session = Depends(get_session)
         raise
     except Exception as e:  # model download / CUDA errors surface as 503 with a clear message
         log.exception("detection failed")
-        raise HTTPException(503, f"AI model error: {e}") from e
+        raise HTTPException(503, model_error(e)) from e
 
 
 @router.post("/images/{image_id}/ai/similar", response_model=DetectResponse)
@@ -86,7 +96,7 @@ def similar(image_id: int, req: SimilarRequest, db: Session = Depends(get_sessio
         raise
     except Exception as e:
         log.exception("find-similar failed")
-        raise HTTPException(503, f"AI model error: {e}") from e
+        raise HTTPException(503, model_error(e)) from e
 
 
 # ---------------------------------------------------------------- segmentation
@@ -98,7 +108,7 @@ def precompute(image_id: int, db: Session = Depends(get_session)):
         ms = registry.segmenter().precompute(_cache_key(img), _img_file(img))
     except Exception as e:
         log.exception("precompute failed")
-        raise HTTPException(503, f"AI model error: {e}") from e
+        raise HTTPException(503, model_error(e)) from e
     return {"encode_ms": round(ms, 1)}
 
 
@@ -116,7 +126,7 @@ def segment(image_id: int, req: SegmentRequest, db: Session = Depends(get_sessio
         res, ms = seg.segment(_cache_key(img), _img_file(img), req.points or None, req.labels or None, req.box)
     except Exception as e:
         log.exception("segmentation failed")
-        raise HTTPException(503, f"AI model error: {e}") from e
+        raise HTTPException(503, model_error(e)) from e
     if res is None or not res.mask.any():
         return SegmentResponse(polygon=[], bbox=[0, 0, 0, 0], score=0.0, area=0.0, model=seg.name, inference_ms=ms)
     rings, bbox, area = result_to_polygons(res, tolerance=req.simplify)
@@ -135,7 +145,7 @@ def boxes_to_masks(image_id: int, req: BoxesToMasksRequest, db: Session = Depend
         results, ms = seg.segment_boxes(_cache_key(img), _img_file(img), [xywh_to_xyxy(b) for b in req.boxes])
     except Exception as e:
         log.exception("boxes-to-masks failed")
-        raise HTTPException(503, f"AI model error: {e}") from e
+        raise HTTPException(503, model_error(e)) from e
     polys = [result_to_polygons(r, tolerance=req.simplify)[0] for r in results]
     return BoxesToMasksResponse(
         polygons=polys, scores=[round(r.score, 4) for r in results], model=seg.name, inference_ms=round(ms, 1)

@@ -290,9 +290,10 @@ export async function renderEditor(root, pid, iid, nav) {
       pushUndo();
       // Re-running replaces earlier unreviewed suggestions; skip ones that duplicate accepted objects.
       anns = anns.filter((a) => a.status !== "pending");
-      const added = mergeSuggestions(r.suggestions);
+      const m = mergeSuggestions(r.suggestions);
       const unm = r.unmapped_labels.length ? ` · ignored: ${r.unmapped_labels.slice(0, 4).join(", ")}` : "";
-      $("#ai-info", root).textContent = `${r.engine} · ${r.model} · ${r.device} · ${r.inference_ms} ms · ${added} suggestions${unm}`;
+      $("#ai-info", root).textContent = `${r.engine} · ${r.model} · ${r.device} · ${r.inference_ms} ms · ${resultText(m)}${unm}`;
+      const added = m.added;
       renderAlsoSeen(r.also_seen || {});
       if (!classes.length && added) toast("No classes yet: accepting a suggestion creates its class automatically", "info");
     } catch (e) {
@@ -335,9 +336,18 @@ export async function renderEditor(root, pid, iid, nav) {
     }
     canvas.setAnnotations(anns);
     const after = anns.filter((a) => a.status === "pending" && canvas.isVisible(a)).length;
-    tracker.count("ai_suggested", Math.max(0, after - before));
+    const shown = Math.max(0, after - before);
+    tracker.count("ai_suggested", shown);
     markDirty();
-    return added;
+    return { added, shown, dupes: suggestions.length - added };
+  }
+
+  // "3 new · 1 already on the image · 2 below the confidence slider": says what really happened.
+  function resultText(m) {
+    const parts = [`${m.shown} new suggestion${m.shown === 1 ? "" : "s"}`];
+    if (m.dupes) parts.push(`${m.dupes} already on the image`);
+    if (m.added > m.shown) parts.push(`${m.added - m.shown} below the confidence slider`);
+    return parts.join(" · ");
   }
 
   // Find similar: the user's own boxes are the prompt (YOLOE visual prompts), so it works for classes
@@ -345,7 +355,9 @@ export async function renderEditor(root, pid, iid, nav) {
   async function runSimilar() {
     if (!isAssisted() || !image) return;
     const imgId = image.id;
-    const sel = anns.find((x) => x.uid === canvas.selected && x.status !== "pending" && x.class_id != null);
+    // The selected box (accepted or still a suggestion) picks the class to search for; only accepted
+    // boxes serve as visual examples, so unverified AI output never teaches the model.
+    const sel = anns.find((x) => x.uid === canvas.selected && x.class_id != null);
     const examples = anns.filter((a) => a.status !== "pending" && a.class_id != null).map((a) => ({ class_id: a.class_id, bbox: a.bbox }));
     const body = { examples, conf: 0.05, with_masks: prefs.withMasks };
     if (sel) body.class_ids = [sel.class_id];
@@ -357,11 +369,14 @@ export async function renderEditor(root, pid, iid, nav) {
       // Replace earlier find-similar suggestions of the same classes; keep other pending suggestions.
       const target = new Set(r.suggestions.map((s) => s.class_id).concat(body.class_ids || []));
       anns = anns.filter((a) => !(a.status === "pending" && a.source === "visual_prompt" && (!body.class_ids || target.has(a.class_id))));
-      const added = mergeSuggestions(r.suggestions);
+      const m = mergeSuggestions(r.suggestions);
       const refs = r.reference_images ? ` · learnt from ${r.reference_images} other image${r.reference_images > 1 ? "s" : ""}` : "";
-      $("#ai-info", root).textContent = `find similar · ${r.model} · ${r.device} · ${r.inference_ms} ms · ${added} suggestions${refs}`;
+      $("#ai-info", root).textContent = `find similar · ${r.model} · ${r.device} · ${r.inference_ms} ms · ${resultText(m)}${refs}`;
+      if (!m.shown) toast(m.dupes
+        ? "Find similar found nothing new: those objects are already on the image."
+        : "Find similar found nothing new. Find similar helps most for classes auto-label misses; accepted boxes on more images make it stronger.", "info");
     } catch (e) {
-      toast(e.status === 409 ? "Draw or select one box of the class first, then press G." : `Find similar failed: ${e.message}`, e.status === 409 ? "info" : "error");
+      toast(e.status === 409 ? "Find similar needs one verified example: accept a box (A) or draw one (B), select it, then press G." : `Find similar failed: ${e.message}`, e.status === 409 ? "info" : "error");
     } finally {
       busy(null);
     }
@@ -466,6 +481,7 @@ export async function renderEditor(root, pid, iid, nav) {
     undo = []; redo = [];
     renderHeader();
     renderAlsoSeen({});
+    $("#ai-info", root).textContent = ""; // never show the previous image's result
 
     const [img, list] = await Promise.all([loadHtmlImage(api.imageUrl(image.id)), api.getAnnotations(image.id)]);
     if (destroyed || images[index] !== image) return;
