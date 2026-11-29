@@ -143,16 +143,53 @@ def verdict(best: dict, saved_pct: float) -> dict:
         return {"level": "weak", "title": "Weak: the model does not know these classes yet",
                 "advice": "Label a few images by hand, then use Find similar (G) or fine-tune, and check again."}
     if p - r >= 0.15:
-        advice = (f"Suggestions are almost always right ({p:.0%}) but {1 - r:.0%} of objects are missed: "
-                  "Accept all, then draw the missing ones.")
+        how = "almost always right" if p >= 0.9 else "mostly right" if p >= 0.7 else "often wrong"
+        advice = (f"Suggestions are {how} ({p:.0%} correct) but {1 - r:.0%} of objects are missed: "
+                  "Accept the good ones, then draw the missing ones.")
     elif r - p >= 0.15:
         advice = (f"Finds {r:.0%} of objects but {1 - p:.0%} of suggestions are wrong: "
                   f"set Min. confidence to {best['threshold']:.2f} and reject the rest with Del.")
     else:
         advice = f"Review each suggestion with Tab / A / Del at Min. confidence {best['threshold']:.2f}."
     if level == "fair":
-        advice += " Find similar (G) or fine-tuning after ~25 done images should improve it."
+        advice += (" Find similar (G) uses your accepted boxes right away; fine-tuning becomes possible at 8 done"
+                   " images (in our evaluation, 10 labelled images already beat the pretrained models).")
     return {"level": level, "title": title, "advice": advice}
+
+
+# Annotation sources each checked engine produces itself; "manual" and "segmenter" (SAM clicks) are human-driven.
+# "auto" may use YOLO11, YOLO-World and the project's fine-tune, so all three count as its own output.
+ENGINE_SOURCES = {
+    "auto": {"detector", "open_vocab", "finetuned"},
+    "detector": {"detector"},
+    "open_vocab": {"open_vocab"},
+    "finetuned": {"finetuned"},
+    "similar": {"visual_prompt"},
+}
+CIRCULAR_SHARE = 0.8
+
+
+def apply_provenance(res: dict, sources: list[str], engine: str) -> dict:
+    """The ground truth is the user's verified boxes. If most of them are this engine's own suggestions that
+    were accepted, objects it missed and nobody drew are absent from the ground truth, so recall (and AP) are
+    upper bounds. Report the share and, above CIRCULAR_SHARE, downgrade the verdict instead of praising it."""
+    own = ENGINE_SOURCES.get(engine, ENGINE_SOURCES["auto"])
+    total = len(sources)
+    from_engine = sum(1 for s in sources if s in own)
+    by_hand = sum(1 for s in sources if s in ("manual", "segmenter"))
+    res["provenance"] = {"total": total, "from_this_engine": from_engine, "by_hand": by_hand}
+    share = from_engine / total if total else 0.0
+    res["circular"] = bool(total) and share >= CIRCULAR_SHARE
+    if res["circular"]:
+        res["verdict"] = {
+            "level": "caution",
+            "title": "Probably overestimated: your ground truth comes from this AI",
+            "advice": (f"{from_engine} of your {total} verified boxes are suggestions of this engine that you accepted"
+                       f" ({by_hand} drawn by hand). Objects it missed and nobody drew are not in the ground truth,"
+                       " so recall and AP here are upper bounds. Draw the missing objects (B) on a few done images,"
+                       " then run the check again."),
+        }
+    return res
 
 
 def summarise(per_image, classes: dict[int, str], names: list[str]) -> dict:
@@ -255,10 +292,11 @@ def _run(project_id: int, engine: str, max_images: int) -> None:
         done = done[:max_images]
         _set(project_id, total=len(done))
 
-        per_image, names, latency, engines = [], [], [], set()
+        per_image, names, latency, engines, sources = [], [], [], set(), []
         for n, img in enumerate(done, 1):
-            gts = [{"class_id": a.class_id, "bbox": a.bbox} for a in img.annotations
-                   if a.status == "accepted" and a.class_id in classes]
+            verified = [a for a in img.annotations if a.status == "accepted" and a.class_id in classes]
+            gts = [{"class_id": a.class_id, "bbox": a.bbox} for a in verified]
+            sources += [a.source or "manual" for a in verified]
             path, key = str(image_path(img)), f"{img.id}:{img.filename}"
             t0 = time.perf_counter()
             try:
@@ -277,7 +315,7 @@ def _run(project_id: int, engine: str, max_images: int) -> None:
             names.append({"id": img.id, "file": img.original_name})
             _set(project_id, done=n)
 
-        res = summarise(per_image, classes, names)
+        res = apply_provenance(summarise(per_image, classes, names), sources, engine)
         res["failures"] = sorted(
             [{"image_id": nm["id"], "file": nm["file"], **f} for nm, f in zip(names, res["failures"])],
             key=lambda f: -(f["fp"] + f["fn"]))[:8]

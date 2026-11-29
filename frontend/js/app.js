@@ -203,7 +203,7 @@ async function renderProject(pid) {
             <button data-o="upload">Upload order</button>
             <button data-o="uncertainty" title="Active learning: images the model is most unsure about come first">Most informative first</button>
           </div>
-          <p class="muted" style="font-size:12px;margin:0 0 8px">Active learning ranks unlabelled images by the model's uncertainty (entropy of its detections). Labelling those first teaches the fine-tuned model the most. Re-ranked automatically after each fine-tuning.</p>
+          <p class="muted" style="font-size:12px;margin:0 0 8px">Active learning ranks unlabelled images by the model's uncertainty (entropy of its detections). The idea: labelling those first should teach the model more per image. In our evaluation (African Wildlife) it was no better than upload order, so it is optional. Re-ranked automatically after each fine-tuning.</p>
           <button class="btn block" id="rank-btn">Rank images now</button>
           <div class="muted" style="font-size:12px;margin-top:6px" id="rank-status"></div>
         </div>

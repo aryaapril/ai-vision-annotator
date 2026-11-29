@@ -13,6 +13,7 @@ const ENGINES = [
 const VERDICT = {
   strong: { cls: "good", icon: "✓" }, good: { cls: "good", icon: "✓" },
   fair: { cls: "warning", icon: "!" }, weak: { cls: "critical", icon: "✕" },
+  caution: { cls: "warning", icon: "!" }, // ground truth mostly made of this engine's own suggestions
 };
 const pct = (v, d = 0) => (v == null ? "–" : `${(v * 100).toFixed(d)}%`);
 
@@ -179,11 +180,12 @@ export async function renderInsights(root, pid) {
     html += `
       <div class="verdict ${v.cls}"><span class="v-icon" aria-hidden="true">${v.icon}</span>
         <div><b>${esc(r.verdict.title)}</b><br><span>${esc(r.verdict.advice)}</span></div></div>
+      ${r.provenance ? `<p class="muted small">Ground truth: ${r.provenance.total} verified boxes · ${r.provenance.by_hand} drawn by hand · ${r.provenance.from_this_engine} were this engine's own accepted suggestions.</p>` : ""}
       <div class="tiles">
-        ${tile(pct(r.map50, 1), "AP50", "ranking quality, all thresholds")}
+        ${tile(pct(r.map50, 1), "AP50", `mean over ${r.per_class.length} classes, all thresholds`)}
         ${tile(pct(r.best.f1), "F1", `at threshold ${r.best.threshold.toFixed(2)}`)}
-        ${tile(pct(r.best.precision), "Precision", "suggestions that are right")}
-        ${tile(pct(r.best.recall), "Recall", "objects it finds")}
+        ${tile(pct(r.best.precision), "Precision", "of all suggestions, right")}
+        ${tile(pct(r.best.recall), "Recall", "of all objects, found")}
         ${tile(e.time_saved_pct > 0 ? `${e.time_saved_pct}%` : "0%", "Time saved", e.time_saved_pct > 0 && e.speedup ? `${e.speedup}× faster than drawing` : "no saving yet")}
       </div>
       <div class="insight-grid">
@@ -191,7 +193,7 @@ export async function renderInsights(root, pid) {
           <p class="viz-caption">Higher thresholds hide wrong suggestions (precision ↑) but also correct ones (recall ↓). The marked value maximises F1. Use it as the editor's <i>Min. confidence</i>.</p></div>
         <div><h3>Per class · AP50</h3>${hbars(r.per_class.map((c) => ({ label: c.class, value: c.ap50,
             tip: `AP50 ${pct(c.ap50, 1)} · ${c.n_gt} objects<br>precision ${pct(c.precision)} · recall ${pct(c.recall)}` })), { max: 1, fmt: (x) => pct(x) })}
-          <p class="viz-caption">Weakest classes first: these need Find similar, more labels or fine-tuning.</p>
+          <p class="viz-caption">Weakest classes first: these need Find similar, more labels or fine-tuning. AP50 above is the mean of these bars, so classes with one or two objects weigh as much as large ones; precision and recall count every object.${r.engine === "similar" && r.per_class.some((c) => c.n_gt <= 1) ? ` ${r.per_class.filter((c) => c.n_gt <= 1).length} classes have only one verified object: Find similar never uses the image it scores, so it has no example of them and they score 0.` : ""}</p>
           <h3 style="margin-top:16px">Effort for these ${r.n_objects} objects</h3>
           ${hbars([{ label: "Draw all by hand", value: e.manual_s }, { label: "Review AI suggestions", value: e.assisted_s }], { fmt: (x) => Math.round(x), unit: " s" })}
           <p class="viz-caption">${e.accepted} accepted · ${e.adjusted} adjusted · ${e.deleted} deleted · ${e.drawn} drawn by hand. Costs per action: draw ${e.costs_s.draw} s, verify ${e.costs_s.verify} s, adjust ${e.costs_s.adjust} s, delete ${e.costs_s.delete} s.</p></div>

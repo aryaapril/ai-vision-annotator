@@ -215,6 +215,14 @@ Benchmarks (§5) describe public datasets. A physician labelling MRI scans needs
 the model with its own boxes. A fine-tuned model is scored only on its validation split, never on images it was
 trained on.
 
+**Circular ground truth is flagged.** Every verified box remembers its source (hand, SAM click, or which model
+proposed it). If at least 80 % of the ground truth consists of the graded engine's own accepted suggestions, the
+objects it missed and nobody drew are absent from the ground truth, so recall and AP are only upper bounds. The check
+then reports this share and replaces the verdict with "probably overestimated" and the advice to draw the missing
+objects. This was found in testing: on 13 LVIS images whose 100 verified boxes were all accepted AI suggestions,
+auto-label scored 98 % recall and 95.5 % AP50, far above what the LVIS benchmark suggests (YOLO-World-x: 0.38
+mAP50 over 1,203 classes, §5.1; a different class set, so the comparison is only indicative).
+
 *Dataset health* summarises class balance, box size relative to the image (comparable across domains), objects
 per image and label provenance (hand-drawn vs. AI-proposed and verified). It warns about class imbalance (≥ 10×),
 classes with fewer than 10 objects (too few to fine-tune), unreviewed suggestions (not exported), boxes under 4 px

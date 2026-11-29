@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.model_check import average_precision, at_threshold, effort, match, summarise
+from app.services.model_check import apply_provenance, average_precision, at_threshold, effort, match, summarise, verdict
 
 
 def g(cid, x, y, w=10, h=10):
@@ -88,3 +88,27 @@ def test_model_check_end_to_end(client):
         assert r["n_images"] == 3 and r["n_objects"] == 8
         assert r["per_class"][0]["class"] == "person" and r["map50"] > 0.5
         assert r["effort"]["time_saved_pct"] > 0 and r["verdict"]["title"]
+        assert r["provenance"] == {"total": 8, "from_this_engine": 0, "by_hand": 8} and not r["circular"]
+
+
+def test_ground_truth_from_the_engine_itself_is_flagged():
+    """If the verified boxes are mostly this engine's own accepted suggestions, its misses are missing from the
+    ground truth: the check must say so instead of rating the engine "strong"."""
+    strong = {"verdict": {"level": "strong", "title": "Strong", "advice": ""}}
+    r = apply_provenance(dict(strong), ["detector"] * 87 + ["open_vocab"] * 13, "auto")
+    assert r["circular"] and r["verdict"]["level"] == "caution" and "100 of your 100" in r["verdict"]["advice"]
+    r = apply_provenance(dict(strong), ["manual"] * 6 + ["detector"] * 4, "auto")
+    assert not r["circular"] and r["verdict"]["level"] == "strong" and r["provenance"]["by_hand"] == 6
+    # find similar is graded against visual_prompt suggestions, not detector ones
+    r = apply_provenance(dict(strong), ["detector"] * 10, "similar")
+    assert not r["circular"] and r["provenance"]["from_this_engine"] == 0
+    # "only YOLO11" is not circular on boxes YOLO-World proposed
+    r = apply_provenance(dict(strong), ["open_vocab"] * 10, "detector")
+    assert not r["circular"] and r["provenance"]["from_this_engine"] == 0
+
+
+def test_verdict_wording_matches_the_numbers():
+    best = {"f1": 0.54, "precision": 0.71, "recall": 0.44, "threshold": 0.05}
+    v = verdict(best, 30.0)
+    assert "mostly right (71% correct)" in v["advice"] and "almost always" not in v["advice"]
+    assert "~25" not in v["advice"]
