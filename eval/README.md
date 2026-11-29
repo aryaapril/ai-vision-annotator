@@ -18,7 +18,7 @@ python -m eval.run_all --summary-only     # rebuild eval/results/summary.md from
 | Profile | Images | Detectors | Segmenters | Fine-tuning | Time on an A6000 |
 |---|---|---|---|---|---|
 | quick | 50 | YOLO11 n/s, YOLO-World s | MobileSAM | 3 epochs; find similar k = 1, 5 | about 15–30 min (CPU), plus find similar |
-| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | 50 epochs, k = 10…all, random vs active, freeze 0/10; find similar k = 1, 5, 10 × 3 draws | about 3–4 h |
+| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | recipe check (4 runs at k = 50); 50 epochs, k = 10…all, random vs active; find similar k = 1, 5, 10 × 3 draws | several hours (each step's time is logged in `summary.md`) |
 
 Measured: the full find-similar step alone (`eval_similar.py`, 4 datasets × 9 runs) took 18 min on a laptop CPU.
 
@@ -54,18 +54,21 @@ relabel, delete, or draw a missing object. It reports action counts (no assumpti
 per-action costs from the literature (documented in the script). The draw cost can be calibrated with the real
 user study (`--sessions`). A sweep over the confidence threshold justifies the app's slider default.
 
-### 4. Fine-tuning, active learning and freezing: `finetune_curve.py`
-On **African Wildlife** (buffalo and rhino are not COCO classes): COCO detector and YOLO-World as zero-shot
-baselines, against YOLO11 fine-tuned on k = 10, 25, 50, 100 and all training images. Two ablations:
-* **Which images to label** (`--strategies random uncertainty`). Random selection is compared with active
-  learning, using the app's own scoring function (`app/services/active_learning.py`). Both start from the same
-  10 random images. After each round, the model trained so far scores the remaining pool, and the most uncertain
-  images are added until the next k is reached.
-* **Freeze the backbone with few labels?** (`--freeze 0 10`). Training the full network is compared with a frozen
-  YOLO11 backbone. This checks the app's automatic rule (freeze below 50 images).
+### 4. Fine-tuning: `finetune_recipe.py` and `finetune_curve.py`
+On **African Wildlife** (buffalo and rhino are not COCO classes).
+* **Recipe check** (`finetune_recipe.py`, GPU). The same 50 random training images are trained 4 times, changing
+  one setting per run: Ultralytics' 3-epoch warmup (the previous recipe), the app's recipe (warmup ≥ 100 steps),
+  the app's recipe with a 6× lower learning rate, and with a frozen backbone. Selection is on the **val** split
+  (per-epoch val mAP from `results.csv`). Writes `finetune/recipe/recipe_k50.json` and `.png`.
+* **Learning curve** (`finetune_curve.py`). The COCO detector and YOLO-World as zero-shot baselines, against
+  YOLO11 fine-tuned with the app's recipe and freezing rule on k = 10, 25, 50, 100 and all training images,
+  reported on the unseen **test** split. Random selection is compared with active learning, using the app's own
+  scoring function (`app/services/active_learning.py`). Both start from the same 10 random images. After each
+  round, the model trained so far scores the remaining pool, and the most uncertain images are added until the
+  next k is reached. Both strategies train identically.
 
-Finished runs are stored in `curve.json` and skipped on re-runs. The script produces `learning_curve.png` and
-per-class AP.
+Finished runs are stored in `curve.json` and skipped on re-runs (results from an older recipe are recomputed).
+The script produces `learning_curve.png` and per-class AP.
 
 ### 5. Other image domains, find similar vs. text prompt: `eval_similar.py`
 Tests the "any image domain, new classes" requirement on four held-out sets: **African Wildlife** (animals),
@@ -86,8 +89,8 @@ database directly.
 
 ## User study protocol
 
-1. Collect **40–60 of your own photos**, mixed everyday scenes (street, room, desk, food, campus …). These photos
-   also become **deliverable 4** (exported dataset).
+1. Collect **at least 20 of your own photos** (more gives tighter confidence intervals), mixed everyday scenes
+   (street, room, desk, food, campus …). These photos also become **deliverable 4** (exported dataset).
 2. Create a project with about 6–10 classes that occur in them (include 2–3 that are *not* COCO classes, e.g.
    `traffic cone`, `plant pot`, `poster`). Enter your name in the *Annotator* field on the project page.
 3. Shuffle the photos and split them into **blocks of 5**. Alternate the modes block by block (manual, assisted,

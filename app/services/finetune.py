@@ -31,8 +31,8 @@ log = logging.getLogger(__name__)
 
 MIN_IMAGES = 8
 # Few-shot rule: with little data, keep the COCO-pretrained backbone fixed and
-# only adapt neck + head (fewer trainable weights -> less overfitting). The
-# threshold and the effect are measured in eval/finetune_curve.py (--freeze 0 10).
+# only adapt neck + head (fewer trainable weights -> less overfitting).
+# Checked by eval/finetune_recipe.py.
 BACKBONE_LAYERS = 10  # YOLO11: layers 0-9 are the backbone, 10+ neck and head
 FREEZE_BELOW = 50
 _running = threading.Event()
@@ -43,24 +43,32 @@ def auto_freeze(num_images: int) -> int:
 
 
 MIN_OPTIMIZER_STEPS = 300
+MIN_WARMUP_STEPS = 100
 
 
 def train_hparams(num_images: int, epochs: int, gpu: bool) -> dict:
     """Training schedule that also works for a handful of labelled images.
 
-    Ultralytics' defaults assume large datasets: gradients are accumulated up to
-    a nominal batch of 64 images (nbs) before each weight update. With 10 images
-    that is ONE update every 4 epochs (~12 updates in 50 epochs) and the new
-    class head never learns (observed: val mAP ~0, cls loss ~50). Therefore:
-      * update after every batch (nbs = batch),
-      * at least 2 batches per epoch,
-      * at least MIN_OPTIMIZER_STEPS updates in total (more epochs for tiny sets).
+    Ultralytics' defaults assume large datasets:
+      * Gradients are accumulated up to a nominal batch of 64 images (nbs) before
+        each weight update. With 10 images that is ONE update every 4 epochs and
+        the new class head never learns.  -> update after every batch (nbs = batch),
+        at least 2 batches per epoch, at least MIN_OPTIMIZER_STEPS updates in total.
+      * Warmup lasts 3 epochs, i.e. 3 x batches-per-epoch steps with no minimum
+        (YOLOv5 used max(..., 100)). With 50 images that is 12 steps before the
+        full AdamW learning rate hits the pretrained weights; observed: val mAP
+        peaks after 1-2 epochs and then collapses to ~0 while the training loss
+        rises.  -> at least MIN_WARMUP_STEPS warmup steps.
+    The recipe is compared against the alternatives in eval/finetune_recipe.py.
     """
     max_batch = 16 if gpu else 4
     batch = max(1, min(max_batch, num_images // 2))
     batches_per_epoch = math.ceil(num_images / batch)
     eff_epochs = max(epochs, math.ceil(MIN_OPTIMIZER_STEPS / batches_per_epoch))
-    return {"batch": batch, "nbs": batch, "epochs": eff_epochs, "patience": max(10, eff_epochs // 3)}
+    warmup = min(max(3.0, MIN_WARMUP_STEPS / batches_per_epoch), eff_epochs / 3)
+    return {"batch": batch, "nbs": batch, "epochs": eff_epochs, "warmup_epochs": round(warmup, 2),
+            # never stop early while the learning rate is still warming up
+            "patience": max(10, eff_epochs // 3, math.ceil(warmup) + 10)}
 
 
 class FinetuneError(RuntimeError):

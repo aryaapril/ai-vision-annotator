@@ -227,7 +227,7 @@ class FinetuneRequest(BaseModel):
     base_model: str | None = None
     # Number of leading layers to freeze. None = automatic: freeze the
     # pretrained backbone (10 layers) when few images are labelled. The rule is
-    # justified by the ablation in eval/finetune_curve.py.
+    # checked in eval/finetune_recipe.py.
     freeze: int | None = Field(default=None, ge=0, le=22)
 
 

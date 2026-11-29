@@ -37,16 +37,23 @@ def test_auto_freeze_rule():
 def test_train_hparams_small_data_gets_enough_updates():
     import math
 
-    from app.services.finetune import MIN_OPTIMIZER_STEPS, train_hparams
+    from app.services.finetune import MIN_OPTIMIZER_STEPS, MIN_WARMUP_STEPS, train_hparams
 
     for n in (8, 10, 25, 50, 100, 1052):
-        hp = train_hparams(n, 50, gpu=True)
-        assert hp["nbs"] == hp["batch"]  # one weight update per batch, no accumulation
-        assert math.ceil(n / hp["batch"]) >= 2  # at least two batches per epoch
-        assert math.ceil(n / hp["batch"]) * hp["epochs"] >= MIN_OPTIMIZER_STEPS
-        assert hp["epochs"] >= 50
-    assert train_hparams(1052, 50, gpu=True)["epochs"] == 50  # large data: schedule unchanged
-    assert train_hparams(10, 50, gpu=True) == {"batch": 5, "nbs": 5, "epochs": 150, "patience": 50}
+        for gpu in (True, False):
+            hp = train_hparams(n, 50, gpu=gpu)
+            nb = math.ceil(n / hp["batch"])
+            assert hp["nbs"] == hp["batch"]  # one weight update per batch, no accumulation
+            assert nb >= 2  # at least two batches per epoch
+            assert nb * hp["epochs"] >= MIN_OPTIMIZER_STEPS
+            assert hp["epochs"] >= 50
+            assert round(hp["warmup_epochs"] * nb) >= min(MIN_WARMUP_STEPS, nb * hp["epochs"] / 3) - 1
+            assert hp["warmup_epochs"] >= 3  # never shorter than the Ultralytics default
+            assert hp["patience"] > hp["warmup_epochs"]  # no early stop during warmup
+    large = train_hparams(1052, 50, gpu=True)  # large data: Ultralytics' schedule unchanged
+    assert (large["epochs"], large["warmup_epochs"]) == (50, 3.0)
+    assert train_hparams(10, 50, gpu=True) == {"batch": 5, "nbs": 5, "epochs": 150, "warmup_epochs": 50.0,
+                                               "patience": 60}
 
 
 def test_migration_adds_new_columns(tmp_path):

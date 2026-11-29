@@ -27,7 +27,7 @@ PROFILES = {
         "segmenters": ["mobile_sam.pt"],
         "seg_instances": 100,
         "effort_model": "yolo11s.pt",
-        "finetune": {"ks": ["10", "20", "all"], "epochs": 3, "freeze": ["0", "10"]},
+        "finetune": {"ks": ["10", "20", "all"], "epochs": 3},
         "similar": {"ks": ["1", "5"], "seeds": ["0"]},
     },
     "full": {
@@ -37,7 +37,7 @@ PROFILES = {
         "segmenters": ["mobile_sam.pt", "sam2.1_t.pt", "sam2.1_b.pt", "sam2.1_l.pt"],
         "seg_instances": 1000,
         "effort_model": "yolo11x.pt",
-        "finetune": {"ks": ["10", "25", "50", "100", "all"], "epochs": 50, "freeze": ["0", "10"]},
+        "finetune": {"ks": ["10", "25", "50", "100", "all"], "epochs": 50},
         "similar": {"ks": ["1", "5", "10"], "seeds": ["0", "1", "2"]},
     },
 }
@@ -120,10 +120,13 @@ def main():
 
         if "finetune" not in args.skip:
             ft = P["finetune"]
-            # Always invoked: the script itself skips (strategy, freeze, k) runs already in curve.json.
-            run("fine-tuning curve + active learning + freeze ablation",
+            if args.profile == "full":  # needs a GPU: 4 trainings of yolo11x
+                run("fine-tuning recipe check", ["eval.finetune_recipe"],
+                    RESULTS_DIR / "finetune" / "recipe" / "recipe_k50.json", args.force, log)
+            # Always invoked: the script itself skips (strategy, k) runs already in curve.json.
+            run("fine-tuning curve: random vs active learning",
                 ["eval.finetune_curve", "--dataset", "wildlife", "--epochs", str(ft["epochs"]), "--ks", *ft["ks"],
-                 "--strategies", "random", "uncertainty", "--freeze", *ft["freeze"]],
+                 "--strategies", "random", "uncertainty"],
                 Path("/nonexistent"), True, log)
 
         if "similar" not in args.skip:
@@ -196,19 +199,36 @@ def write_summary(profile: str, log: list) -> None:
                            {"manual s/obj": "{:.2f}", "assisted s/obj": "{:.2f}", "time saved %": "{:.1f}",
                             "speed-up": "{:.2f}x", "drawn by hand %": "{:.1f}"}), ""]
 
+    rc = _load(R / "finetune" / "recipe" / "recipe_k50.json")
+    if rc:
+        rows = [{"recipe": name, "best val mAP50-95": r["best"], "best epoch": r["best_epoch"],
+                 "last val mAP50-95": r["last"], "epochs run": r["epochs_run"],
+                 "cls loss first -> last": f"{r['train_cls_loss'][0]:.2f} -> {r['train_cls_loss'][-1]:.2f}",
+                 "minutes": r["minutes"]} for name, r in rc["results"].items()]
+        parts += [f"## Fine-tuning recipe check ({rc['k']} labelled images, {Path(rc['base']).stem}, val split)\n",
+                  md_table(rows, list(rows[0].keys()),
+                           {"best val mAP50-95": "{:.3f}", "last val mAP50-95": "{:.3f}"}),
+                  "\n![](finetune/recipe/recipe_k50.png)\n"]
+
     ft = _load(R / "finetune" / "wildlife" / "curve.json")
     if ft:
         rows = [{"setting": "COCO detector (zero-shot)", "mAP50-95": ft["baselines"]["coco_detector"]["mAP50-95"],
                  **ft["baselines"]["coco_detector"]["per_class"]},
                 {"setting": "YOLO-World (zero-shot)", "mAP50-95": ft["baselines"]["open_vocab"]["mAP50-95"],
                  **ft["baselines"]["open_vocab"]["per_class"]}]
-        curve = sorted(ft["curve"], key=lambda c: (c.get("strategy", "random"), c.get("freeze", 0), c["k"]))
-        rows += [{"setting": f"{c.get('strategy', 'random')} · {'frozen backbone' if c.get('freeze') else 'full network'}"
-                             f" · {c['k']} images", "mAP50-95": c["mAP50-95"], **c["per_class"]} for c in curve]
+        curve = sorted(ft["curve"], key=lambda c: (c.get("strategy", "random"), c["k"]))
+        rows += [{"setting": f"{c.get('strategy', 'random')} · {c['k']} images"
+                             f"{' · frozen backbone' if c.get('freeze') else ''}",
+                  "mAP50-95": c["mAP50-95"], "mAP50": c["mAP50"], **c["per_class"]} for c in curve]
+        rows[0]["mAP50"] = ft["baselines"]["coco_detector"]["mAP50"]
+        rows[1]["mAP50"] = ft["baselines"]["open_vocab"]["mAP50"]
         classes = list(ft["baselines"]["coco_detector"]["per_class"])
         parts += [f"## Fine-tuning case study (African Wildlife, {ft.get('eval_split', 'val')} split)\n",
-                  "Selection strategy (random vs active learning) x backbone freezing x number of labelled images.\n",
-                  md_table(rows, ["setting", "mAP50-95", *classes], {k: "{:.3f}" for k in ["mAP50-95", *classes]}), ""]
+                  f"Protocol: {ft.get('protocol', 'previous recipe')}. Random selection vs active learning; "
+                  "per-class columns are AP50-95.\n",
+                  md_table(rows, ["setting", "mAP50-95", "mAP50", *classes],
+                           {k: "{:.3f}" for k in ["mAP50-95", "mAP50", *classes]}),
+                  "\n![](finetune/wildlife/learning_curve.png)\n"]
 
     sim = R / "similar" / "summary.md"
     if sim.exists():

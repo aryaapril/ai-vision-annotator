@@ -7,21 +7,20 @@ selected on the validation split, and quality is reported on the held-out TEST
 split with the same metric code as the zero-shot baselines (COCO detector,
 YOLO-World).
 
-Two design questions are answered with ablations:
+Every run uses exactly what the app does, including its freezing rule
+(auto_freeze: backbone frozen below 50 images), so both strategies are compared
+under identical training. The recipe itself is chosen in eval/finetune_recipe.py.
 
-1. Which images should the user label? (--strategies)
+Which images should the user label? (--strategies)
    random       k images drawn at random (nested: the 25 contain the 10, ...)
    uncertainty  active learning with the app's own scoring function
                 (app/services/active_learning.py): start from the same 10
                 random images; the model fine-tuned on the current set scores
                 the remaining pool and the most uncertain images are added
                 until the next k is reached.
-2. Freeze the pretrained backbone with few labels? (--freeze 0 10)
-   0 = train the full network, 10 = freeze the YOLO11 backbone (layers 0-9).
-   The app's automatic rule (freeze below 50 images) is checked by this grid.
 
     python -m eval.finetune_curve --dataset wildlife --ks 10 25 50 100 all --epochs 50 \
-        --strategies random uncertainty --freeze 0 10
+        --strategies random uncertainty
 """
 from __future__ import annotations
 
@@ -61,6 +60,8 @@ def write_subset(root: Path, images: list[Path], out: Path) -> Path:
 
 
 EVAL_SPLIT = "test"  # best.pt is selected on 'val' during training, so we report on unseen 'test'
+# Bump when the protocol or the app's training recipe changes: older results are then recomputed.
+PROTOCOL = "test-split/recipe-2 (warmup >= 100 steps, app freeze rule)"
 
 
 def evaluate(det, engine, dataset, split: str = EVAL_SPLIT) -> dict:
@@ -78,7 +79,6 @@ def main():
     ap.add_argument("--ks", nargs="+", default=["10", "25", "50", "100", "all"])
     ap.add_argument("--epochs", type=int, default=50)
     ap.add_argument("--strategies", nargs="+", default=["random"], choices=["random", "uncertainty"])
-    ap.add_argument("--freeze", nargs="+", type=int, default=[0], help="layers to freeze, e.g. 0 10")
     ap.add_argument("--base", default=None, help="base detector (default: app default for this device)")
     ap.add_argument("--open-vocab", default=None, help="YOLO-World weights for the zero-shot baseline")
     ap.add_argument("--seed", type=int, default=0)
@@ -103,17 +103,19 @@ def main():
     work = DATA_DIR / "_finetune_work"
     state_path = out / "curve.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
-    if state.get("eval_split") != EVAL_SPLIT:
-        state = {}  # results from an older protocol (val split / old training recipe) are not comparable
+    if state.get("protocol") != PROTOCOL:
+        # Older protocol (val split / previous training recipe): not comparable. Baselines don't
+        # depend on the recipe, so they are kept if they were measured on the same split.
+        state = {"baselines": state.get("baselines")} if state.get("eval_split") == EVAL_SPLIT else {}
     curve: list[dict] = state.get("curve", [])
 
     def save():
         save_json({"base": base, "open_vocab": ov, "epochs": args.epochs, "eval_split": EVAL_SPLIT,
-                   "baselines": baselines, "score_conf": SCORE_CONF, "curve": curve,
+                   "protocol": PROTOCOL, "baselines": baselines, "score_conf": SCORE_CONF, "curve": curve,
                    "environment": environment()}, state_path)
 
-    def done(strategy, freeze, k):
-        return next((c for c in curve if (c["strategy"], c["freeze"], c["k"]) == (strategy, freeze, k)), None)
+    def done(strategy, k):
+        return next((c for c in curve if (c["strategy"], c["k"]) == (strategy, k)), None)
 
     def train(images: list[Path], tag: str, freeze: int) -> Path:
         yaml = write_subset(root, images, work / tag)
@@ -162,14 +164,14 @@ def main():
 
     # ---------------------------------------------------------------- random selection
     if "random" in args.strategies:
-        for freeze in args.freeze:
-            for k in ks:
-                if done("random", freeze, k):
-                    print(f"skip random freeze={freeze} k={k} (done)")
-                    continue
-                images = shuffled[:k]
-                print(f"fine-tuning: random, freeze={freeze}, {k} images")
-                record("random", freeze, images, train(images, f"random_f{freeze}_k{k}", freeze))
+        for k in ks:
+            if done("random", k):
+                print(f"skip random k={k} (done)")
+                continue
+            images = shuffled[:k]
+            freeze = auto_freeze(k)  # exactly what the app would do
+            print(f"fine-tuning: random, freeze={freeze}, {k} images")
+            record("random", freeze, images, train(images, f"random_k{k}", freeze))
 
     # ---------------------------------------------------------------- active learning
     if "uncertainty" in args.strategies:
@@ -177,7 +179,7 @@ def main():
         selected = shuffled[: al_ks[0]]  # same random start set as the random strategy
         prev_best = None
         for i, k in enumerate(al_ks):
-            freeze = auto_freeze(k)  # exactly what the app would do
+            freeze = auto_freeze(k)
             if i > 0:
                 det = load_model("detector", str(prev_best))
                 chosen = {p.name for p in selected}
@@ -191,18 +193,18 @@ def main():
                 selected = selected + picked
                 print(f"active learning: added {len(picked)} most uncertain images "
                       f"(mean H {np.mean([scores[p] for p in picked]):.2f} vs pool {np.mean(list(scores.values())):.2f})")
-            prev = done("uncertainty", freeze, k)
+            prev = done("uncertainty", k)
             if prev and prev["images"] == [p.name for p in selected]:
                 prev_best = Path(prev["weights"])
                 continue
-            if i == 0 and done("random", freeze, k):  # identical training set -> reuse
-                r = done("random", freeze, k)
+            if i == 0 and done("random", k):  # identical training set -> reuse
+                r = done("random", k)
                 curve.append({**r, "strategy": "uncertainty"})
                 save()
                 prev_best = Path(r["weights"])
                 continue
             print(f"fine-tuning: uncertainty, freeze={freeze}, {k} images")
-            prev_best = train(selected, f"uncertainty_f{freeze}_k{k}", freeze)
+            prev_best = train(selected, f"uncertainty_k{k}", freeze)
             record("uncertainty", freeze, selected, prev_best)
 
     save()
@@ -216,19 +218,19 @@ def _plot(baselines, curve, out: Path, base: str):
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    series = sorted({(c["strategy"], c["freeze"]) for c in curve})
-    style = {"random": "-o", "uncertainty": "-s"}
-    for strategy, freeze in series:
-        pts = sorted((c["k"], c["mAP50-95"]) for c in curve if (c["strategy"], c["freeze"]) == (strategy, freeze))
-        label = f"{strategy} selection, {'backbone frozen' if freeze else 'full network'}"
-        ax.plot([p[0] for p in pts], [p[1] for p in pts], style.get(strategy, "-o"), label=label, markersize=4)
-    ax.axhline(baselines["coco_detector"]["mAP50-95"], color="gray", ls="--", label="COCO detector (zero-shot)")
-    ax.axhline(baselines["open_vocab"]["mAP50-95"], color="purple", ls=":", label="YOLO-World (zero-shot)")
+    style = {"random": ("-o", "#257de0", "random selection"),
+             "uncertainty": ("-s", "#f47230", "active learning (most uncertain first)")}
+    for strategy in sorted({c["strategy"] for c in curve}):
+        pts = sorted((c["k"], c["mAP50-95"]) for c in curve if c["strategy"] == strategy)
+        fmt, color, label = style[strategy]
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], fmt, color=color, label=label, markersize=5, lw=2)
+    ax.axhline(baselines["coco_detector"]["mAP50-95"], color="#666666", ls="--", label="COCO detector (zero-shot)")
+    ax.axhline(baselines["open_vocab"]["mAP50-95"], color="#00b894", ls=":", label="YOLO-World (zero-shot)")
     ks = sorted({c["k"] for c in curve})
     ax.set_xscale("log")
     ax.set_xticks(ks)
     ax.set_xticklabels([str(k) for k in ks])
-    ax.set_xlabel("labelled images used for fine-tuning")
+    ax.set_xlabel("labelled images used for fine-tuning (backbone frozen below 50, as in the app)")
     ax.set_ylabel(f"{EVAL_SPLIT} mAP50-95")
     ax.set_title(f"Suggestion quality vs. labelling effort ({Path(base).stem})")
     ax.grid(alpha=0.3)

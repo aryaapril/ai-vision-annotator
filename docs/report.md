@@ -155,13 +155,18 @@ polygons (Douglas–Peucker, 1 px), so they remain editable.
 
 With at least 8 images marked *done*, the user can fine-tune COCO-pretrained YOLO11 on the project (transfer
 learning, background thread, deterministic 80/20 train/val split; the checkpoint with the best validation
-mAP50-95, Ultralytics' selection criterion, becomes the project's default model). Two problems of small datasets are handled explicitly:
+mAP50-95, Ultralytics' selection criterion, becomes the project's default model). Ultralytics' defaults assume
+large datasets; three problems of small ones are handled explicitly by the recipe (`train_hparams`):
 
 * **Too few weight updates.** Ultralytics accumulates gradients up to a nominal batch of 64 images. With 10 images
-  that means one update every few epochs, and the new class head never learned (val mAP ≈ 0). The recipe
-  (`train_hparams`) sets the nominal batch to the real batch and enforces at least 300 optimiser steps.
+  that means one update every few epochs, and the new class head never learned (val mAP ≈ 0). The recipe sets the
+  nominal batch to the real batch and enforces at least 300 optimiser steps.
+* **Too short a warmup.** Ultralytics warms the learning rate up for 3 epochs, which with 50 images is only 12
+  steps. In our first runs, validation mAP peaked after 1–2 epochs and then collapsed to ≈ 0 while the training
+  loss rose, so the full learning rate destroyed the pretrained features. The recipe warms up for at least 100
+  steps (the minimum YOLOv5 used). §5.3 compares this against the alternatives.
 * **Overfitting.** Below 50 labelled images the pretrained backbone (layers 0–9) is frozen and only neck and head
-  are trained. The threshold comes from a freeze ablation (§5.3).
+  are trained (fewer trainable weights; checked in §5.3).
 
 After fine-tuning, classes the fine-tuned model does not know (for example, added later) are still routed to the
 pretrained models, so no class is left without suggestions.
@@ -210,8 +215,8 @@ right but 33 % of objects are missed: accept all, then draw the missing ones". T
 ## 5. Evaluation
 
 All experiments call the same model classes as the app, so the numbers describe what a user gets. Everything is
-reproduced with `python -m eval.run_all --profile full` (≈ 3–4 h on one A6000). Environment details are stored next
-to each result.
+reproduced with `python -m eval.run_all --profile full` (several hours on one RTX A6000; the time of each step is
+logged in `eval/results/summary.md`). Environment details are stored next to each result.
 
 ### 5.1 Pre-labelling quality (detection mAP)
 
@@ -240,23 +245,39 @@ IoU (a lower bound, favourable to manual drawing). IoU is measured on the stored
 | SAM 2.1-L | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ |
 | MobileSAM | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ |
 
-### 5.3 Fine-tuning, active learning and backbone freezing (African Wildlife)
+### 5.3 Fine-tuning and active learning (African Wildlife)
 
-African Wildlife (Ultralytics; buffalo and rhino are not COCO classes), held-out **test** split. Zero-shot
-baselines are compared with YOLO11 fine-tuned on k = 10, 25, 50, 100 and all 1,052 train images, for random vs
-uncertainty selection and frozen vs full backbone.
+African Wildlife (Ultralytics; buffalo and rhino are not COCO classes). Two experiments:
 
-| Setting | mAP50-95 (test) |
-|---|---|
-| COCO detector, zero-shot | ⟨…⟩ |
-| YOLO-World, zero-shot | ⟨…⟩ |
-| fine-tuned, 10 images (random · frozen / full) | ⟨…⟩ / ⟨…⟩ |
-| fine-tuned, 50 images (random · uncertainty) | ⟨…⟩ / ⟨…⟩ |
-| fine-tuned, all images | ⟨…⟩ |
+**Recipe check** (`eval/finetune_recipe.py`). Fifty random training images, YOLO11x, the app's schedule, and one
+setting changed per run. Selection uses the **validation** split, so the test split stays unseen.
+
+| Recipe (50 images) | best val mAP50-95 (epoch) | last val mAP50-95 |
+|---|---|---|
+| 3-epoch warmup (Ultralytics default, previous app recipe) | ⟨…⟩ | ⟨…⟩ |
+| warmup ≥ 100 steps (**app recipe**) | ⟨…⟩ | ⟨…⟩ |
+| app + 6× lower learning rate | ⟨…⟩ | ⟨…⟩ |
+| app + frozen backbone | ⟨…⟩ | ⟨…⟩ |
+
+**Learning curve** (`eval/finetune_curve.py`). Zero-shot baselines against YOLO11x fine-tuned with the app's recipe
+and freezing rule on k = 10, 25, 50, 100 and all 1,052 train images, reported on the held-out **test** split.
+*Active learning* starts from the same 10 random images; after each round the model trained so far ranks the
+remaining images and the most uncertain are added. Both strategies train identically, so the only difference is
+which images were labelled.
+
+| Setting | mAP50-95 (test) | mAP50 (test) |
+|---|---|---|
+| COCO detector, zero-shot | ⟨…⟩ | ⟨…⟩ |
+| YOLO-World, zero-shot | ⟨…⟩ | ⟨…⟩ |
+| fine-tuned, 10 images | ⟨…⟩ | ⟨…⟩ |
+| fine-tuned, 25 images (random / active) | ⟨…⟩ / ⟨…⟩ | ⟨…⟩ / ⟨…⟩ |
+| fine-tuned, 50 images (random / active) | ⟨…⟩ / ⟨…⟩ | ⟨…⟩ / ⟨…⟩ |
+| fine-tuned, 100 images (random / active) | ⟨…⟩ / ⟨…⟩ | ⟨…⟩ / ⟨…⟩ |
+| fine-tuned, all 1,052 images | ⟨…⟩ | ⟨…⟩ |
 
 Figure: `eval/results/finetune/wildlife/learning_curve.png`. *Interpretation (fill in):* ⟨how many images until the
-fine-tune beats zero-shot; whether freezing helps below 50 images (justifies the rule); whether active learning
-beats random at equal k⟩.
+fine-tune beats zero-shot; whether active learning beats random at equal k (one seed, so small differences are not
+conclusive)⟩.
 
 ### 5.4 Other image domains: find similar vs. text prompt
 
