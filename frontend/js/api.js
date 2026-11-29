@@ -41,13 +41,11 @@ const patch = (u, b) => request("PATCH", u, b);
 const del = (u) => request("DELETE", u);
 
 export const api = {
-  health: () => get("api/health"),
   aiStatus: () => get("api/ai/status"),
 
   listProjects: () => get("api/projects"),
   createProject: (body) => post("api/projects", body),
   getProject: (id) => get(`api/projects/${id}`),
-  updateProject: (id, body) => patch(`api/projects/${id}`, body),
   deleteProject: (id) => del(`api/projects/${id}`),
 
   addClass: (pid, name, color) => post(`api/projects/${pid}/classes`, { name, color }),

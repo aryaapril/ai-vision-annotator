@@ -10,12 +10,43 @@ from pathlib import Path
 from ..ai import registry
 from ..ai.labels import build_label_map, in_vocab
 from ..db import Image, Project
-from ..geometry import clip_xywh, xywh_to_xyxy
+from ..geometry import box_iou_xywh, clip_xywh, xywh_to_xyxy
 from ..schemas import DetectRequest, DetectResponse, Suggestion
 
 
 class EngineUnavailable(RuntimeError):
     """The requested engine cannot be used for this project (-> HTTP 409)."""
+
+
+ARBITRATE_IOU = 0.5
+
+
+def arbitrate(closed: list, world: list, unknown: set[str], iou_thr: float = ARBITRATE_IOU) -> tuple[list, list]:
+    """Hybrid routing without cross-model contradictions.
+
+    `closed`: closed-set detections (YOLO11) of the classes it knows; `world`: open-vocabulary
+    detections (YOLO-World) prompted with ALL project classes; `unknown`: class names the closed-set
+    model cannot output. Items have .label, .bbox (xywh) and .score.
+
+    YOLO11 cannot say "rhino", so a rhino becomes its closest known class ("elephant 97%"). Where a
+    YOLO11 box overlaps YOLO-World boxes, YOLO-World, which saw every class name, decides the class:
+    if its best score for an unknown class beats its best score for a known class, the YOLO11 box is
+    dropped; otherwise the overlapping unknown-class boxes are dropped (duplicates). YOLO11 boxes
+    without an overlapping YOLO-World box are kept (YOLO11 is the stronger detector on its classes).
+    Returns (kept closed-set detections, kept open-vocabulary detections of unknown classes).
+    """
+    world_unknown = [w for w in world if w.label in unknown]
+    drop_world: set[int] = set()
+    kept_closed = []
+    for d in closed:
+        over = [(i, w) for i, w in enumerate(world) if box_iou_xywh(d.bbox, w.bbox) >= iou_thr]
+        s_unknown = max((w.score for _, w in over if w.label in unknown), default=0.0)
+        s_known = max((w.score for _, w in over if w.label not in unknown), default=0.0)
+        if over and s_unknown > s_known:
+            continue  # YOLO-World says this object is a class YOLO11 cannot name
+        kept_closed.append(d)
+        drop_world.update(id(w) for _, w in over if w.label in unknown)
+    return kept_closed, [w for w in world_unknown if id(w) not in drop_world]
 
 
 def finetuned_path(project: Project) -> str | None:
@@ -99,7 +130,7 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
     else:
         engine_pre = engine
 
-    if engine_pre in ("detector", "hybrid"):
+    if engine_pre == "detector":
         det = registry.detector()
         if pretrained:
             known = {cid: name for cid, name in pretrained.items() if in_vocab(name, det.names.values())}
@@ -112,16 +143,28 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
         models_used.append(det.name)
         total_ms += ms
 
-    if engine_pre in ("open_vocab", "hybrid"):
+    elif engine_pre == "open_vocab":
         ov = registry.open_vocab()
-        vocab = detector_vocab() if engine_pre == "hybrid" else []
-        targets = pretrained if engine_pre == "open_vocab" else {
-            k: v for k, v in pretrained.items() if not in_vocab(v, vocab)
-        }
-        dets, ms = ov.predict(path, labels=list(targets.values()), conf=req.conf, iou=req.iou)
-        add(dets, {n: cid for cid, n in targets.items()}, "open_vocab")
+        dets, ms = ov.predict(path, labels=list(pretrained.values()), conf=req.conf, iou=req.iou)
+        add(dets, {n: cid for cid, n in pretrained.items()}, "open_vocab")
         models_used.append(ov.name)
         total_ms += ms
+
+    elif engine_pre == "hybrid":
+        # Known names -> YOLO11; YOLO-World sees ALL names and arbitrates overlaps (see arbitrate()),
+        # so a rhino is not suggested as YOLO11's "elephant". Measured in eval/eval_routing.py.
+        det, ov = registry.detector(), registry.open_vocab()
+        vocab = list(det.names.values())
+        known = {cid: name for cid, name in pretrained.items() if in_vocab(name, vocab)}
+        unknown = {name for name in pretrained.values() if not in_vocab(name, vocab)}
+        lmap = build_label_map(vocab, known)
+        d_closed, ms1 = det.predict(path, conf=req.conf, iou=req.iou, labels=list(lmap))
+        d_world, ms2 = ov.predict(path, labels=list(pretrained.values()), conf=req.conf, iou=req.iou)
+        kept_closed, kept_world = arbitrate(d_closed, d_world, unknown)
+        add(kept_closed, lmap, "detector")
+        add(kept_world, {n: cid for cid, n in pretrained.items()}, "open_vocab")
+        models_used += [det.name, ov.name]
+        total_ms += ms1 + ms2
 
     if req.with_masks and suggestions:
         from ..ai.segmenter import result_to_polygons

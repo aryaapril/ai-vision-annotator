@@ -56,3 +56,22 @@ def test_pick_mask_prefers_whole_object():
     areas = np.array([100, 900, 5000])
     assert pick_mask(scores, areas) == 1  # within margin and larger
     assert pick_mask(np.array([0.95, 0.80]), np.array([100, 900])) == 0  # outside margin
+
+
+def test_arbitrate_hybrid_routing():
+    from app.ai.detector import Detection as D
+    from app.services.detection import arbitrate
+
+    unknown = {"rhino", "buffalo"}
+    rhino_box, zebra_box = [100, 100, 200, 150], [400, 50, 80, 60]
+    closed = [D("elephant", rhino_box, 0.97), D("zebra", zebra_box, 0.6)]
+    world = [D("rhino", [105, 98, 195, 150], 0.55), D("elephant", rhino_box, 0.20),
+             D("zebra", zebra_box, 0.5), D("buffalo", [402, 52, 78, 58], 0.10)]
+    kept_c, kept_w = arbitrate(closed, world, unknown)
+    # the rhino is not an elephant: YOLO-World (which saw "rhino") overrules YOLO11
+    assert [d.label for d in kept_c] == ["zebra"]
+    # the zebra stays YOLO11's, and the weaker overlapping "buffalo" duplicate is dropped
+    assert [w.label for w in kept_w] == ["rhino"]
+    # no overlap with any YOLO-World box: YOLO11 is kept unchanged
+    kc, kw = arbitrate([D("zebra", [0, 0, 10, 10], 0.9)], [], unknown)
+    assert len(kc) == 1 and kw == []
