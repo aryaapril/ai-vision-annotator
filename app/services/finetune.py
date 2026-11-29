@@ -31,8 +31,8 @@ log = logging.getLogger(__name__)
 
 MIN_IMAGES = 8
 # Few-shot rule: with little data, keep the COCO-pretrained backbone fixed and
-# only adapt neck + head (fewer trainable weights -> less overfitting).
-# Checked by eval/finetune_recipe.py.
+# only adapt neck + head (fewer trainable weights -> less overfitting). Common
+# transfer-learning practice; not separately ablated at the final learning rate.
 BACKBONE_LAYERS = 10  # YOLO11: layers 0-9 are the backbone, 10+ neck and head
 FREEZE_BELOW = 50
 _running = threading.Event()
@@ -44,22 +44,24 @@ def auto_freeze(num_images: int) -> int:
 
 MIN_OPTIMIZER_STEPS = 300
 MIN_WARMUP_STEPS = 100
+LEARNING_RATE = 5e-5
 
 
 def train_hparams(num_images: int, epochs: int, gpu: bool) -> dict:
-    """Training schedule that also works for a handful of labelled images.
+    """Fine-tuning recipe for small, user-labelled datasets.
 
-    Ultralytics' defaults assume large datasets:
-      * Gradients are accumulated up to a nominal batch of 64 images (nbs) before
-        each weight update. With 10 images that is ONE update every 4 epochs and
-        the new class head never learns.  -> update after every batch (nbs = batch),
-        at least 2 batches per epoch, at least MIN_OPTIMIZER_STEPS updates in total.
-      * Warmup lasts 3 epochs, i.e. 3 x batches-per-epoch steps with no minimum
-        (YOLOv5 used max(..., 100)). With 50 images that is 12 steps before the
-        full AdamW learning rate hits the pretrained weights; observed: val mAP
-        peaks after 1-2 epochs and then collapses to ~0 while the training loss
-        rises.  -> at least MIN_WARMUP_STEPS warmup steps.
-    The recipe is compared against the alternatives in eval/finetune_recipe.py.
+    Measured in eval/finetune_recipe.py (50 African Wildlife images, YOLO11x, val split):
+    with Ultralytics' automatic choice (AdamW, lr 1.25e-3) the pretrained model is
+    destroyed within a few epochs: val mAP50-95 0.52 -> 0.00 while the training loss
+    rises. This happens with plain Ultralytics defaults too. A 25x smaller learning
+    rate keeps the pretrained knowledge and adds the new classes (best 0.79, and
+    still 0.75 at the end, so the result does not depend on picking the right epoch).
+      * AdamW with a fixed small LEARNING_RATE (and no high bias warmup lr, which
+        Ultralytics would otherwise use for an explicit optimizer),
+      * a weight update after every batch (nbs = batch), at least 2 batches per
+        epoch and at least MIN_OPTIMIZER_STEPS updates (more epochs for tiny sets),
+      * a gentle warmup of at least MIN_WARMUP_STEPS steps.
+    The best epoch on the validation split is kept (Ultralytics' best.pt).
     """
     max_batch = 16 if gpu else 4
     batch = max(1, min(max_batch, num_images // 2))
@@ -67,6 +69,7 @@ def train_hparams(num_images: int, epochs: int, gpu: bool) -> dict:
     eff_epochs = max(epochs, math.ceil(MIN_OPTIMIZER_STEPS / batches_per_epoch))
     warmup = min(max(3.0, MIN_WARMUP_STEPS / batches_per_epoch), eff_epochs / 3)
     return {"batch": batch, "nbs": batch, "epochs": eff_epochs, "warmup_epochs": round(warmup, 2),
+            "optimizer": "AdamW", "lr0": LEARNING_RATE, "warmup_bias_lr": 0.0,
             # never stop early while the learning rate is still warming up
             "patience": max(10, eff_epochs // 3, math.ceil(warmup) + 10)}
 

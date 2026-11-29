@@ -8,6 +8,7 @@ from Ultralytics' results.csv); the test split stays untouched for the curve.
     ultralytics_warmup   update every batch, Ultralytics' 3-epoch warmup (12 steps here)
     app                  update every batch, warmup >= 100 steps, Ultralytics' auto lr (1.25e-3)
     app_low_lr / _1e-4 / _5e-5   same with a fixed, smaller AdamW learning rate
+                         (app_lr_5e-5 = the recipe the app uses, train_hparams)
     app_frozen           warmup >= 100 steps + frozen backbone (layers 0-9)
     ultralytics_default  plain Ultralytics defaults (accumulate to 64 images, 3-epoch warmup)
 
@@ -50,10 +51,10 @@ CONFIGS = {
     "app_lr_5e-5": _adamw(0.00005),
 }
 LABELS = {
-    "ultralytics_warmup": "3-epoch warmup", "app": "warmup >= 100 steps, lr 1.25e-3 (auto)",
-    "app_low_lr": "warmup >= 100 steps, lr 2e-4", "app_frozen": "warmup >= 100 steps, frozen backbone",
-    "ultralytics_default": "Ultralytics defaults (nbs 64)", "app_lr_1e-4": "warmup >= 100 steps, lr 1e-4",
-    "app_lr_5e-5": "warmup >= 100 steps, lr 5e-5",
+    "ultralytics_warmup": "lr 1.25e-3 (auto), 3-epoch warmup", "app": "lr 1.25e-3 (auto)",
+    "app_low_lr": "lr 2e-4", "app_frozen": "lr 1.25e-3 (auto), frozen backbone",
+    "ultralytics_default": "Ultralytics defaults (lr 1.25e-3, 3-epoch warmup, nbs 64)","app_lr_1e-4": "lr 1e-4",
+    "app_lr_5e-5": "lr 5e-5 (app recipe)",
 }
 
 
@@ -90,7 +91,10 @@ def main():
     random.Random(args.seed).shuffle(pool)  # identical to finetune_curve's random selection
     images = pool[: args.k]
     yaml = write_subset(root, images, DATA_DIR / "_finetune_work" / f"recipe_k{args.k}")
-    hp = train_hparams(len(images), 50, registry.is_gpu())
+    # The app's schedule (batch, updates, warmup, patience) without its optimizer settings: the
+    # learning rate is what these runs compare (no override = Ultralytics' automatic choice).
+    hp = {k: v for k, v in train_hparams(len(images), 50, registry.is_gpu()).items()
+          if k not in ("optimizer", "lr0", "warmup_bias_lr")}
 
     path = out / f"recipe_k{args.k}.json"
     old = json.loads(path.read_text()) if path.exists() else {}
@@ -135,7 +139,8 @@ def _plot(results: dict, path: Path, base: str, k: int):
         ax.plot(range(1, len(y) + 1), y, color=colors[name], lw=2, label=f"{LABELS[name]}: best {r['best']:.2f}")
     ax.set_xlabel("epoch")
     ax.set_ylabel("validation mAP50-95")
-    ax.set_title(f"Fine-tuning recipe, {k} labelled images ({Path(base).stem})")
+    ax.set_title(f"Fine-tuning recipe, {k} labelled images ({Path(base).stem})\n"
+                 "warmup >= 100 steps unless a 3-epoch warmup is named", fontsize=10)
     ax.set_ylim(bottom=0)
     ax.grid(alpha=0.25)
     for s in ("top", "right"):

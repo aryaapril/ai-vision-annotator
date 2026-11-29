@@ -226,8 +226,7 @@ class FinetuneRequest(BaseModel):
     imgsz: int = Field(default=640, ge=320, le=1280)
     base_model: str | None = None
     # Number of leading layers to freeze. None = automatic: freeze the
-    # pretrained backbone (10 layers) when few images are labelled. The rule is
-    # checked in eval/finetune_recipe.py.
+    # pretrained backbone (10 layers) when fewer than 50 images are labelled.
     freeze: int | None = Field(default=None, ge=0, le=22)
 
 

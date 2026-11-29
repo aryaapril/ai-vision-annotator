@@ -156,17 +156,19 @@ polygons (Douglas–Peucker, 1 px), so they remain editable.
 With at least 8 images marked *done*, the user can fine-tune COCO-pretrained YOLO11 on the project (transfer
 learning, background thread, deterministic 80/20 train/val split; the checkpoint with the best validation
 mAP50-95, Ultralytics' selection criterion, becomes the project's default model). Ultralytics' defaults assume
-large datasets; three problems of small ones are handled explicitly by the recipe (`train_hparams`):
+large datasets, and the recipe (`train_hparams`) changes three things for small ones:
 
-* **Too few weight updates.** Ultralytics accumulates gradients up to a nominal batch of 64 images. With 10 images
-  that means one update every few epochs, and the new class head never learned (val mAP ≈ 0). The recipe sets the
-  nominal batch to the real batch and enforces at least 300 optimiser steps.
-* **Too short a warmup.** Ultralytics warms the learning rate up for 3 epochs, which with 50 images is only 12
-  steps. In our first runs, validation mAP peaked after 1–2 epochs and then collapsed to ≈ 0 while the training
-  loss rose, so the full learning rate destroyed the pretrained features. The recipe warms up for at least 100
-  steps (the minimum YOLOv5 used). §5.3 compares this against the alternatives.
+* **Learning rate.** Ultralytics chooses AdamW with lr ≈ 1.25·10⁻³ for small datasets. In our first runs on 50
+  images, validation mAP was highest after 1–2 epochs and then collapsed to ≈ 0 while the training loss *rose*: the
+  update steps destroyed the pretrained features. This happened with plain Ultralytics defaults too. A controlled
+  comparison (§5.3) found a fixed lr of 5·10⁻⁵ best: it keeps what the COCO model knows and learns the new classes.
+* **Enough, gentle updates.** One weight update per batch (no accumulation to 64 images), at least 300 updates in
+  total and a warmup of at least 100 steps.
 * **Overfitting.** Below 50 labelled images the pretrained backbone (layers 0–9) is frozen and only neck and head
-  are trained (fewer trainable weights; checked in §5.3).
+  are trained (fewer trainable weights).
+
+Ultralytics copies the classifier weights of class names that also exist in COCO, so a project with, e.g.,
+"elephant" starts from the pretrained detector for that class; the low learning rate is what preserves it.
 
 After fine-tuning, classes the fine-tuned model does not know (for example, added later) are still routed to the
 pretrained models, so no class is left without suggestions.
@@ -250,14 +252,25 @@ IoU (a lower bound, favourable to manual drawing). IoU is measured on the stored
 African Wildlife (Ultralytics; buffalo and rhino are not COCO classes). Two experiments:
 
 **Recipe check** (`eval/finetune_recipe.py`). Fifty random training images, YOLO11x, the app's schedule, and one
-setting changed per run. Selection uses the **validation** split, so the test split stays unseen.
+setting changed per run. Selection uses the **validation** split, so the test split stays unseen. One seed per
+setting, so only large differences are meaningful.
 
-| Recipe (50 images) | best val mAP50-95 (epoch) | last val mAP50-95 |
-|---|---|---|
-| 3-epoch warmup (Ultralytics default, previous app recipe) | ⟨…⟩ | ⟨…⟩ |
-| warmup ≥ 100 steps (**app recipe**) | ⟨…⟩ | ⟨…⟩ |
-| app + 6× lower learning rate | ⟨…⟩ | ⟨…⟩ |
-| app + frozen backbone | ⟨…⟩ | ⟨…⟩ |
+| Recipe (50 images) | best val mAP50-95 (epoch) | last val mAP50-95 | train cls loss first → last |
+|---|---|---|---|
+| Ultralytics defaults (auto lr 1.25·10⁻³, 3-epoch warmup, accumulate to 64) | 0.459 (2) | 0.000 | 1.77 → 3.44 |
+| auto lr, update per batch, 3-epoch warmup | 0.018 (1) | 0.001 | 1.77 → 3.28 |
+| auto lr, warmup ≥ 100 steps | 0.520 (1) | 0.000 | 1.77 → 2.36 |
+| auto lr, warmup ≥ 100 steps, frozen backbone | 0.516 (1) | 0.118 | 1.50 → 0.98 |
+| lr 2·10⁻⁴, warmup ≥ 100 steps | 0.687 (4) | 0.339 | 1.77 → 0.76 |
+| lr 10⁻⁴, warmup ≥ 100 steps | 0.776 (9) | 0.620 | 1.77 → 0.54 |
+| **lr 5·10⁻⁵, warmup ≥ 100 steps (app recipe)** | **0.786** (12) | **0.753** | 1.77 → 0.44 |
+
+The learning rate decides: every run at Ultralytics' automatic learning rate loses the pretrained model, whatever
+the warmup, accumulation or freezing. With a 25× smaller rate, training is stable. 10⁻⁴ and 5·10⁻⁵ peak at about
+the same score (a difference of 0.01 is within the noise of one seed), but 5·10⁻⁵ *stays* there (0.753 at the end vs
+0.620). That matters in the app: its validation split is only 20 % of a few dozen images, so picking the best
+epoch is noisy, and a stable run makes that choice uncritical.
+Figure: `eval/results/finetune/recipe/recipe_k50.png`.
 
 **Learning curve** (`eval/finetune_curve.py`). Zero-shot baselines against YOLO11x fine-tuned with the app's recipe
 and freezing rule on k = 10, 25, 50, 100 and all 1,052 train images, reported on the held-out **test** split.

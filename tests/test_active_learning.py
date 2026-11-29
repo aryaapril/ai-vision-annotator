@@ -53,6 +53,7 @@ def test_train_hparams_small_data_gets_enough_updates():
     large = train_hparams(1052, 50, gpu=True)  # large data: Ultralytics' schedule unchanged
     assert (large["epochs"], large["warmup_epochs"]) == (50, 3.0)
     assert train_hparams(10, 50, gpu=True) == {"batch": 5, "nbs": 5, "epochs": 150, "warmup_epochs": 50.0,
+                                               "optimizer": "AdamW", "lr0": 5e-5, "warmup_bias_lr": 0.0,
                                                "patience": 60}
 
 

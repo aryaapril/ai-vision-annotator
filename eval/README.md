@@ -18,7 +18,7 @@ python -m eval.run_all --summary-only     # rebuild eval/results/summary.md from
 | Profile | Images | Detectors | Segmenters | Fine-tuning | Time on an A6000 |
 |---|---|---|---|---|---|
 | quick | 50 | YOLO11 n/s, YOLO-World s | MobileSAM | 3 epochs; find similar k = 1, 5 | about 15–30 min (CPU), plus find similar |
-| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | recipe check (4 runs at k = 50); 50 epochs, k = 10…all, random vs active; find similar k = 1, 5, 10 × 3 draws | several hours (each step's time is logged in `summary.md`) |
+| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | recipe check (7 runs at k = 50); 50 epochs, k = 10…all, random vs active; find similar k = 1, 5, 10 × 3 draws | several hours (each step's time is logged in `summary.md`) |
 
 Measured: the full find-similar step alone (`eval_similar.py`, 4 datasets × 9 runs) took 18 min on a laptop CPU.
 
@@ -56,10 +56,11 @@ user study (`--sessions`). A sweep over the confidence threshold justifies the a
 
 ### 4. Fine-tuning: `finetune_recipe.py` and `finetune_curve.py`
 On **African Wildlife** (buffalo and rhino are not COCO classes).
-* **Recipe check** (`finetune_recipe.py`, GPU). The same 50 random training images are trained 4 times, changing
-  one setting per run: Ultralytics' 3-epoch warmup (the previous recipe), the app's recipe (warmup ≥ 100 steps),
-  the app's recipe with a 6× lower learning rate, and with a frozen backbone. Selection is on the **val** split
-  (per-epoch val mAP from `results.csv`). Writes `finetune/recipe/recipe_k50.json` and `.png`.
+* **Recipe check** (`finetune_recipe.py`, GPU). The same 50 random training images are trained 7 times, changing
+  one setting per run: plain Ultralytics defaults; Ultralytics' automatic learning rate with a short or long
+  warmup, or a frozen backbone; and fixed AdamW learning rates of 2e-4, 1e-4 and 5e-5 (the app's recipe).
+  Selection is on the **val** split (per-epoch val mAP from `results.csv`). Writes
+  `finetune/recipe/recipe_k50.json` and `.png`; finished settings are skipped on re-runs.
 * **Learning curve** (`finetune_curve.py`). The COCO detector and YOLO-World as zero-shot baselines, against
   YOLO11 fine-tuned with the app's recipe and freezing rule on k = 10, 25, 50, 100 and all training images,
   reported on the unseen **test** split. Random selection is compared with active learning, using the app's own

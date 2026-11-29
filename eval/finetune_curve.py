@@ -61,7 +61,7 @@ def write_subset(root: Path, images: list[Path], out: Path) -> Path:
 
 EVAL_SPLIT = "test"  # best.pt is selected on 'val' during training, so we report on unseen 'test'
 # Bump when the protocol or the app's training recipe changes: older results are then recomputed.
-PROTOCOL = "test-split/recipe-2 (warmup >= 100 steps, app freeze rule)"
+PROTOCOL = "test-split/recipe-3 (AdamW lr 5e-5, warmup >= 100 steps, app freeze rule)"
 
 
 def evaluate(det, engine, dataset, split: str = EVAL_SPLIT) -> dict:
