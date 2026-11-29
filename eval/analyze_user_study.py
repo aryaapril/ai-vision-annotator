@@ -121,7 +121,7 @@ def main():
     md += (f"\n\nSpeed-up {result['speedup_time']:.2f}x ({result['time_saved_pct']:.1f}% time saved), "
            f"{result['click_reduction']:.2f}x fewer clicks. Permutation test p = {result['p_value_time_per_obj']:.4f} (time), "
            f"{result['p_value_clicks_per_obj']:.4f} (clicks).\n")
-    (out / "user_study.md").write_text(md)
+    (out / "user_study.md").write_text(md, encoding="utf-8")
     _plot(man, ass, out)
     print(md)
 

@@ -254,7 +254,7 @@ def main():
     args = ap.parse_args()
 
     images_dir, gt_path = resolve_dataset(args.dataset, args.split)
-    gt = json.loads(gt_path.read_text())
+    gt = json.loads(gt_path.read_text(encoding="utf-8"))
     tag = args.tag or f"{Path(args.dataset).name}_{args.engine}_{Path(args.model).stem}"
     out = results_dir(f"detection/{tag}")
     print(f"evaluating {args.model} ({args.engine}) on {args.dataset}: {len(gt['images'])} images")
@@ -275,10 +275,10 @@ def main():
     }
     save_json(report, out / "metrics.json")
     save_json(results, out / "predictions.json")
-    (out / "coco_summary.txt").write_text(metrics.get("coco_summary", ""))
+    (out / "coco_summary.txt").write_text(metrics.get("coco_summary", ""), encoding="utf-8")
     import csv
 
-    with open(out / "per_class.csv", "w", newline="") as f:
+    with open(out / "per_class.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["class", "AP50-95", "AP50", "n_gt", "frequency"])
         w.writeheader()
         w.writerows(per_class)

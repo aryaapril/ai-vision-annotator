@@ -118,8 +118,8 @@ def main():
             k["draw"] = measured
 
     _, gt_path = resolve_dataset(args.dataset)
-    gt = json.loads(gt_path.read_text())
-    preds = json.loads(args.predictions.read_text())
+    gt = json.loads(gt_path.read_text(encoding="utf-8"))
+    preds = json.loads(args.predictions.read_text(encoding="utf-8"))
     preds = federated_filter(gt, preds)
     gts_by: dict[int, list] = {}
     for a in gt["annotations"]:
@@ -158,7 +158,7 @@ def main():
                "best": best, "at_app_default": at_app, "sweep": sweep}, out / "effort.json")
     cols = ["threshold", "accept", "adjust", "relabel", "delete", "draw", "assisted_s_per_obj", "time_saved_pct", "speedup"]
     fmt = {"assisted_s_per_obj": "{:.2f}", "time_saved_pct": "{:.1f}", "speedup": "{:.2f}x"}
-    (out / "effort.md").write_text(md_table(sweep, cols, fmt))
+    (out / "effort.md").write_text(md_table(sweep, cols, fmt), encoding="utf-8")
     _plot(sweep, best, at_app, out, tag)
 
     print(f"{n_gt} objects | manual {k['draw']:.1f} s/obj")

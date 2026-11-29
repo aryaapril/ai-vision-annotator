@@ -198,7 +198,7 @@ def _store(project_id: int):
 
 def results(project_id: int) -> dict:
     p = _store(project_id)
-    return json.loads(p.read_text()) if p.exists() else {}
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
 def status(project_id: int) -> dict:
@@ -289,7 +289,7 @@ def _run(project_id: int, engine: str, max_images: int) -> None:
         })
         store = results(project_id)
         store[engine] = res
-        _store(project_id).write_text(json.dumps(store))
+        _store(project_id).write_text(json.dumps(store), encoding="utf-8")
         _set(project_id, status="done")
     except Exception as e:  # noqa: BLE001
         if not isinstance(e, CheckError):

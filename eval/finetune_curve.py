@@ -50,11 +50,12 @@ def write_subset(root: Path, images: list[Path], out: Path) -> Path:
         except OSError:
             shutil.copy2(p, dst)
         lbl = root / "labels" / "train" / (p.stem + ".txt")
-        (out / "labels" / "train" / (p.stem + ".txt")).write_text(lbl.read_text() if lbl.exists() else "")
-    names = (root / "data.yaml").read_text().split("names:")[1]
+        (out / "labels" / "train" / (p.stem + ".txt")).write_text(lbl.read_text(encoding="utf-8") if lbl.exists() else "")
+    names = (root / "data.yaml").read_text(encoding="utf-8").split("names:")[1]
     yaml = out / "data.yaml"
     yaml.write_text(
-        f"path: {out.as_posix()}\ntrain: images/train\nval: {(root / 'images' / 'val').as_posix()}\nnames:{names}"
+        f"path: {out.as_posix()}\ntrain: images/train\nval: {(root / 'images' / 'val').as_posix()}\nnames:{names}",
+        encoding="utf-8",
     )
     return yaml
 
@@ -66,7 +67,7 @@ PROTOCOL = "test-split/recipe-3 (AdamW lr 5e-5, warmup >= 100 steps, app freeze 
 
 def evaluate(det, engine, dataset, split: str = EVAL_SPLIT) -> dict:
     images_dir, gt_path = resolve_dataset(dataset, split)
-    gt = json.loads(gt_path.read_text())
+    gt = json.loads(gt_path.read_text(encoding="utf-8"))
     res, _, _ = predict_dataset(det, engine, images_dir, gt, conf=0.001, imgsz=640)
     m, per_class = coco_eval(gt_path, res)
     return {"mAP50-95": m["mAP50-95"], "mAP50": m["mAP50"],
@@ -102,7 +103,7 @@ def main():
     out = results_dir(f"finetune/{Path(args.dataset).name}")
     work = DATA_DIR / "_finetune_work"
     state_path = out / "curve.json"
-    state = json.loads(state_path.read_text()) if state_path.exists() else {}
+    state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
     if state.get("protocol") != PROTOCOL:
         # Older protocol (val split / previous training recipe): not comparable. Baselines don't
         # depend on the recipe, so they are kept if they were measured on the same split.

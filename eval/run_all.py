@@ -140,7 +140,7 @@ def main():
 
 # ------------------------------------------------------------------ summary.md
 def _load(p: Path):
-    return json.loads(p.read_text()) if p.exists() else None
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 def write_summary(profile: str, log: list) -> None:
@@ -232,14 +232,14 @@ def write_summary(profile: str, log: list) -> None:
 
     sim = R / "similar" / "summary.md"
     if sim.exists():
-        parts += ["## " + sim.read_text().lstrip("# "), "![](similar/plot.png)\n"]
+        parts += ["## " + sim.read_text(encoding="utf-8").lstrip("# "), "![](similar/plot.png)\n"]
 
     us = sorted((R / "user_study").glob("*/user_study.md")) if (R / "user_study").exists() else []
     for p in us:
-        parts += [f"## User study ({p.parent.name})\n", p.read_text()]
+        parts += [f"## User study ({p.parent.name})\n", p.read_text(encoding="utf-8")]
 
     R.mkdir(parents=True, exist_ok=True)
-    (R / "summary.md").write_text("\n".join(parts))
+    (R / "summary.md").write_text("\n".join(parts), encoding="utf-8")
     print(f"\nsummary -> {R / 'summary.md'}")
 
 

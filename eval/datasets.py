@@ -85,7 +85,7 @@ def prepare_coco(n: int = 500, seed: int = 0) -> Path:
         with zipfile.ZipFile(ann_zip) as zf:
             with zf.open("annotations/instances_val2017.json") as src, open(full_json, "wb") as dst:
                 shutil.copyfileobj(src, dst)
-    coco = json.loads(full_json.read_text())
+    coco = json.loads(full_json.read_text(encoding="utf-8"))
 
     # Sample images that contain at least one object (as a user's dataset would).
     has_ann = {a["image_id"] for a in coco["annotations"]}
@@ -107,7 +107,7 @@ def prepare_coco(n: int = 500, seed: int = 0) -> Path:
 
     with ThreadPoolExecutor(16) as ex:
         list(ex.map(fetch, imgs))
-    ann_out.write_text(json.dumps(subset))
+    ann_out.write_text(json.dumps(subset), encoding="utf-8")
     print(f"COCO subset: {len(imgs)} images, {len(subset['annotations'])} objects -> {out}")
     return out
 
@@ -132,7 +132,7 @@ def prepare_lvis(n: int = 500, seed: int = 0) -> Path:
     if not full_json.exists():
         with zipfile.ZipFile(z) as zf:
             zf.extractall(raw)
-    lvis = json.loads(full_json.read_text())
+    lvis = json.loads(full_json.read_text(encoding="utf-8"))
 
     has_ann = {a["image_id"] for a in lvis["annotations"]}
     imgs = sorted((i for i in lvis["images"] if i["id"] in has_ann), key=lambda i: i["id"])
@@ -157,7 +157,7 @@ def prepare_lvis(n: int = 500, seed: int = 0) -> Path:
 
     with ThreadPoolExecutor(16) as ex:
         list(ex.map(fetch, imgs))
-    ann_out.write_text(json.dumps(subset))
+    ann_out.write_text(json.dumps(subset), encoding="utf-8")
     n_cls = len({a["category_id"] for a in anns})
     print(f"LVIS subset: {len(imgs)} images, {len(anns)} objects, {n_cls} classes present -> {out}")
     return out
@@ -175,7 +175,7 @@ def _yolo_to_coco(img_dir: Path, lbl_dir: Path, names: list[str]) -> dict:
         lf = lbl_dir / (p.stem + ".txt")
         if not lf.exists():
             continue
-        for line in lf.read_text().split("\n"):
+        for line in lf.read_text(encoding="utf-8").split("\n"):
             parts = line.split()
             if len(parts) < 5:
                 continue
@@ -206,11 +206,12 @@ def prepare_yolo_zip(name: str, url: str, classes: list[str]) -> Path:
     splits = [s for s in ("train", "val", "test") if (out / "images" / s).exists()]
     for split in splits:
         coco = _yolo_to_coco(out / "images" / split, out / "labels" / split, classes)
-        (out / f"{split}.json").write_text(json.dumps(coco))
+        (out / f"{split}.json").write_text(json.dumps(coco), encoding="utf-8")
         print(f"{name} {split}: {len(coco['images'])} images, {len(coco['annotations'])} objects")
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(classes))
     (out / "data.yaml").write_text(
-        f"path: {out.as_posix()}\n" + "".join(f"{s}: images/{s}\n" for s in splits) + f"names:\n{names}\n"
+        f"path: {out.as_posix()}\n" + "".join(f"{s}: images/{s}\n" for s in splits) + f"names:\n{names}\n",
+        encoding="utf-8",
     )
     return out
 

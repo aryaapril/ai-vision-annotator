@@ -111,13 +111,13 @@ def main():
         mpath = out / "metrics.json"
         if mpath.exists() and not args.force:
             print(f"skip {name} (done; --force recomputes)")
-            rows.append(json.loads(mpath.read_text()))
+            rows.append(json.loads(mpath.read_text(encoding="utf-8")))
             continue
         split = eval_split(name)
         images_dir, gt_path = resolve_dataset(name, split)
-        gt = json.loads(gt_path.read_text())
+        gt = json.loads(gt_path.read_text(encoding="utf-8"))
         train_dir, train_path = resolve_dataset(name, "train")
-        train = json.loads(train_path.read_text())
+        train = json.loads(train_path.read_text(encoding="utf-8"))
         print(f"== {name}: {len(gt['images'])} {split} images, {len(gt['annotations'])} objects")
 
         ov = ov or load_model("open_vocab", ov_name)
@@ -170,7 +170,7 @@ def _summary(rows: list[dict], ks: list[int]):
     md = ("# Find similar vs. text prompt (unseen images, no training)\n\n"
           "mAP50 on the held-out split; find similar uses the boxes of k labelled train images per class "
           "(mean ± std over random draws).\n\n" + md_table(table, cols, {"text prompt mAP50": "{:.3f}"}) + "\n")
-    (out / "summary.md").write_text(md)
+    (out / "summary.md").write_text(md, encoding="utf-8")
     save_json(rows, out / "summary.json")
     print(md)
 

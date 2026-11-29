@@ -27,7 +27,7 @@ def results_dir(name: str) -> Path:
 
 def save_json(obj, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2, default=_default))
+    path.write_text(json.dumps(obj, indent=2, default=_default), encoding="utf-8")
 
 
 def _default(o):

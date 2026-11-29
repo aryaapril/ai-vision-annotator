@@ -97,7 +97,7 @@ def main():
           if k not in ("optimizer", "lr0", "warmup_bias_lr")}
 
     path = out / f"recipe_k{args.k}.json"
-    old = json.loads(path.read_text()) if path.exists() else {}
+    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     same = old.get("base") == base and old.get("seed") == args.seed and old.get("images") == [p.name for p in images]
     results = old.get("results", {}) if same else {}
     for name in args.configs:

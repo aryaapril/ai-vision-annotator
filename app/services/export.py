@@ -89,7 +89,7 @@ def write_coco(project: Project, out: Path, include_pending=False, only_done=Fal
             entry["attributes"] = {"source": a.source, "status": a.status}
             coco["annotations"].append(entry)
             ann_id += 1
-    (out / "annotations.json").write_text(json.dumps(coco, indent=1))
+    (out / "annotations.json").write_text(json.dumps(coco, indent=1), encoding="utf-8")
     return coco
 
 
@@ -121,10 +121,10 @@ def write_yolo(project: Project, out: Path, include_pending=False, only_done=Fal
                 lines.append(_yolo_line_seg(idx[a.class_id], a, img.width, img.height))
             else:
                 lines.append(_yolo_line_box(idx[a.class_id], a.bbox, img.width, img.height))
-        (out / "labels" / (Path(_export_name(img)).stem + ".txt")).write_text("\n".join(lines))
+        (out / "labels" / (Path(_export_name(img)).stem + ".txt")).write_text("\n".join(lines), encoding="utf-8")
     names = "\n".join(f"  {i}: {c.name}" for i, c in enumerate(project.classes))
-    (out / "data.yaml").write_text(f"path: .\ntrain: images\nval: images\nnames:\n{names}\n")
-    (out / "classes.txt").write_text("\n".join(c.name for c in project.classes))
+    (out / "data.yaml").write_text(f"path: .\ntrain: images\nval: images\nnames:\n{names}\n", encoding="utf-8")
+    (out / "classes.txt").write_text("\n".join(c.name for c in project.classes), encoding="utf-8")
 
 
 # ---------------------------------------------------------------- Pascal VOC
@@ -212,7 +212,8 @@ def build_export_zip(
             n_objects=n_objects,
             classes=", ".join(c.name for c in project.classes),
             pending=include_pending,
-        )
+        ),
+        encoding="utf-8",
     )
 
     safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in project.name)

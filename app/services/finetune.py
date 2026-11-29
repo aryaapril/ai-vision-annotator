@@ -121,10 +121,10 @@ def build_dataset(project: Project, root: Path) -> tuple[Path, int]:
                 f"{idx[a.class_id]} {(x + w / 2) / img.width:.6f} {(y + h / 2) / img.height:.6f} "
                 f"{w / img.width:.6f} {h / img.height:.6f}"
             )
-        (root / "labels" / split / (src.stem + ".txt")).write_text("\n".join(lines))
+        (root / "labels" / split / (src.stem + ".txt")).write_text("\n".join(lines), encoding="utf-8")
     names = "\n".join(f"  {i}: {c.name!r}" for i, c in enumerate(project.classes))
     yaml = root / "data.yaml"
-    yaml.write_text(f"path: {root.as_posix()}\ntrain: images/train\nval: images/val\nnames:\n{names}\n")
+    yaml.write_text(f"path: {root.as_posix()}\ntrain: images/train\nval: images/val\nnames:\n{names}\n", encoding="utf-8")
     return yaml, len(imgs)
 
 
