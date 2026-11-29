@@ -19,6 +19,7 @@ class EngineUnavailable(RuntimeError):
 
 
 ARBITRATE_IOU = 0.5
+ALSO_SEEN_CONF = 0.5  # only confident detections become "also seen" hints
 
 
 def arbitrate(closed: list, world: list, unknown: set[str], iou_thr: float = ARBITRATE_IOU) -> tuple[list, list]:
@@ -130,12 +131,24 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
     else:
         engine_pre = engine
 
+    also_seen: dict[str, int] = {}
+
+    def closed_set(det, lmap: dict[str, int]) -> tuple[list, float]:
+        """One YOLO11 pass over all 80 classes: project classes become suggestions, confident other
+        objects are only counted for the editor's "also seen" hint (class-aware NMS, so the
+        project-class detections are the same as with a class filter)."""
+        dets, ms = det.predict(path, conf=req.conf, iou=req.iou)
+        for d in dets:
+            if d.label not in lmap and d.score >= ALSO_SEEN_CONF:
+                also_seen[d.label] = also_seen.get(d.label, 0) + 1
+        return [d for d in dets if d.label in lmap], ms
+
     if engine_pre == "detector":
         det = registry.detector()
         if pretrained:
             known = {cid: name for cid, name in pretrained.items() if in_vocab(name, det.names.values())}
             lmap = build_label_map(list(det.names.values()), known)
-            dets, ms = det.predict(path, conf=req.conf, iou=req.iou, labels=list(lmap))
+            dets, ms = closed_set(det, lmap)
             add(dets, lmap, "detector")
         else:  # no classes defined yet: return everything, the UI offers "add class"
             dets, ms = det.predict(path, conf=req.conf, iou=req.iou)
@@ -158,7 +171,7 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
         known = {cid: name for cid, name in pretrained.items() if in_vocab(name, vocab)}
         unknown = {name for name in pretrained.values() if not in_vocab(name, vocab)}
         lmap = build_label_map(vocab, known)
-        d_closed, ms1 = det.predict(path, conf=req.conf, iou=req.iou, labels=list(lmap))
+        d_closed, ms1 = closed_set(det, lmap)
         d_world, ms2 = ov.predict(path, labels=list(pretrained.values()), conf=req.conf, iou=req.iou)
         kept_closed, kept_world = arbitrate(d_closed, d_world, unknown)
         add(kept_closed, lmap, "detector")
@@ -183,4 +196,5 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
         inference_ms=round(total_ms, 1),
         suggestions=suggestions,
         unmapped_labels=sorted(unmapped),
+        also_seen=dict(sorted(also_seen.items(), key=lambda kv: -kv[1])),
     )

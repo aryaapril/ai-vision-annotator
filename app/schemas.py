@@ -161,6 +161,9 @@ class DetectResponse(BaseModel):
     inference_ms: float
     suggestions: list[Suggestion]
     unmapped_labels: list[str] = Field(default_factory=list)
+    # Objects YOLO11 recognised confidently that are not project classes ({"toilet": 1}); the editor
+    # offers them as one-click "add class" hints, so an image is never silently empty.
+    also_seen: dict[str, int] = Field(default_factory=dict)
     # Find-similar only: number of labelled images whose boxes served as examples.
     reference_images: int = 0
 

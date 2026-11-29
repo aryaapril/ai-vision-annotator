@@ -513,3 +513,10 @@ table.stats th:first-child, table.stats td:first-child { text-align: left; color
 .cover-badge { font: 600 11px var(--mono); padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,.65);
   color: #ffc861; border: 1px dashed #ffc861; }
 .cover-badge.ft { color: #8fe3b5; border: 1px solid #8fe3b5; }
+
+/* editor: "also in this image" hints from the detector */
+.also-seen { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.also-title { width: 100%; font-size: 12px; color: var(--muted); }
+.chip { font: 12px var(--font); padding: 2px 9px; border-radius: 12px; cursor: pointer;
+  background: var(--accent-soft); color: var(--text); border: 1px dashed var(--accent); }
+.chip:hover { background: var(--accent); color: #fff; border-style: solid; }

@@ -35,6 +35,18 @@ def test_detect_auto_is_hybrid(client, bus):
     assert {s["source"] for s in d["suggestions"]} <= {"detector", "open_vocab"}
 
 
+def test_also_seen_hints_objects_outside_the_project_classes(client):
+    """A project with only "person": the bus is not suggested, but reported as an "also seen" hint."""
+    import ultralytics
+
+    data = (Path(ultralytics.__file__).parent / "assets" / "bus.jpg").read_bytes()
+    p = client.post("/api/projects", json={"name": "only people", "classes": ["person"]}).json()
+    img = client.post(f"/api/projects/{p['id']}/images", files=[("files", ("bus.jpg", data, "image/jpeg"))]).json()
+    d = client.post(f"/api/images/{img['created'][0]['id']}/ai/detect", json={"conf": 0.25}).json()
+    assert d["suggestions"] and {s["class_id"] for s in d["suggestions"]} == {p["classes"][0]["id"]}
+    assert d["also_seen"].get("bus", 0) >= 1 and "person" not in d["also_seen"]
+
+
 def test_finetuned_falls_back_for_unknown_classes(client, bus, tmp_path):
     """A fine-tune only knows the classes it was trained on. Classes added later ("shoe" here)
     must still get suggestions in auto mode, from the pretrained models."""

@@ -19,6 +19,14 @@ function hexA(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
+// Black or white text, whichever has the higher WCAG contrast on the given background colour.
+function textOn(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#0b0d12" : "#ffffff";
+}
+
 function pointInRing(x, y, ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -663,13 +671,19 @@ export class AnnotCanvas {
     let text = cls ? cls.name : a.label || "unlabelled";
     if (pending && a.score != null) text += ` ${(a.score * 100).toFixed(0)}%`;
     ctx.font = "600 11px system-ui, sans-serif";
-    const tw = ctx.measureText(text).width + 8;
+    // Readable with any class colour: suggestions = light text on a dark tag with a colour swatch;
+    // accepted = tag in the class colour with black or white text, whichever contrasts more.
+    const sw = pending ? 8 : 0; // swatch width
+    const tw = ctx.measureText(text).width + 8 + sw;
     const [tx, ty] = this._placeLabel(sx, sy, a.bbox[3] * this.view.scale, tw);
-    ctx.fillStyle = pending ? "rgba(15,18,24,.85)" : color;
+    ctx.fillStyle = pending ? "rgba(15,18,24,.88)" : color;
     ctx.fillRect(tx, ty, tw, 16);
-    if (pending) { ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, 15); }
-    ctx.fillStyle = pending ? color : "#0b0d12";
-    ctx.fillText(text, tx + 4, ty + 12);
+    if (pending) {
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, 15);
+      ctx.fillStyle = color; ctx.fillRect(tx + 3, ty + 4, 6, 8);
+    }
+    ctx.fillStyle = pending ? "#f2f4f8" : textOn(color);
+    ctx.fillText(text, tx + 4 + sw, ty + 12);
 
     if (selected && this.tool === "select") {
       ctx.fillStyle = "#fff";

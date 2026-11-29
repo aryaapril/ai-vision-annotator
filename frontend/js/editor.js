@@ -78,10 +78,10 @@ export async function renderEditor(root, pid, iid, nav) {
         <button class="btn primary block" id="detect">Auto-label image <span class="kbd-hint">D</span></button>
         <button class="btn block" id="similar" style="margin-top:6px" title="Draw or select one box, then find every object that looks like it, here and learnt from your other labelled images. Works for classes that can't be named in text.">Find similar <span class="kbd-hint">G</span></button>
         <div class="row" style="margin-top:8px">
-          <select id="engine" title="Which model proposes boxes">
-            <option value="auto">Engine: auto</option>
-            <option value="detector">YOLO11 (its own 80 classes)</option>
-            <option value="open_vocab">YOLO-World (any class name)</option>
+          <select id="engine" title="Which model proposes boxes. Auto picks the best model per class: YOLO11 for its 80 everyday classes, YOLO-World for any other name, your fine-tuned model once you have trained one. The other options exist to compare models.">
+            <option value="auto">Engine: auto (recommended)</option>
+            <option value="detector">Only YOLO11 (80 everyday classes)</option>
+            <option value="open_vocab">Only YOLO-World (any class name)</option>
             <option value="finetuned">Fine-tuned on this project</option>
           </select>
         </div>
@@ -100,6 +100,7 @@ export async function renderEditor(root, pid, iid, nav) {
           <button class="btn small" id="seg-all" title="Turn every box into a SAM mask">Boxes → masks</button>
         </div>
         <div class="ai-info" id="ai-info"></div>
+        <div class="also-seen hidden" id="also-seen"></div>
       </section>
 
       <section class="panel">
@@ -292,6 +293,7 @@ export async function renderEditor(root, pid, iid, nav) {
       const added = mergeSuggestions(r.suggestions);
       const unm = r.unmapped_labels.length ? ` · ignored: ${r.unmapped_labels.slice(0, 4).join(", ")}` : "";
       $("#ai-info", root).textContent = `${r.engine} · ${r.model} · ${r.device} · ${r.inference_ms} ms · ${added} suggestions${unm}`;
+      renderAlsoSeen(r.also_seen || {});
       if (!classes.length && added) toast("No classes yet: accepting a suggestion creates its class automatically", "info");
     } catch (e) {
       toast(`Auto-label failed: ${e.message}`, "error");
@@ -299,6 +301,26 @@ export async function renderEditor(root, pid, iid, nav) {
       busy(null);
     }
   }
+
+  // Objects the detector recognised that are not project classes: one click adds the class and re-runs.
+  function renderAlsoSeen(seen) {
+    const el = $("#also-seen", root);
+    const entries = Object.entries(seen).filter(([n]) => !classes.some((c) => c.name.toLowerCase() === n.toLowerCase()));
+    if (!entries.length) { el.innerHTML = ""; el.classList.add("hidden"); return; }
+    el.classList.remove("hidden");
+    el.innerHTML = `<div class="also-title">Also in this image (not your classes):</div>` + entries.map(([n, k]) =>
+      `<button class="chip" data-name="${esc(n)}" title="Add &quot;${esc(n)}&quot; as a class and label it">+ ${esc(n)}${k > 1 ? ` ×${k}` : ""}</button>`).join("");
+  }
+  $("#also-seen", root).addEventListener("click", async (e) => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    try {
+      activeClass = await ensureClass(b.dataset.name);
+      renderClasses();
+      toast(`Class "${b.dataset.name}" added`, "info");
+      runDetect();
+    } catch (err) { toast(err.message, "error"); }
+  });
 
   // Add suggestions as pending objects, skipping any that duplicate an existing object of the same class.
   function mergeSuggestions(suggestions) {
@@ -443,6 +465,7 @@ export async function renderEditor(root, pid, iid, nav) {
     canvas.cancel();
     undo = []; redo = [];
     renderHeader();
+    renderAlsoSeen({});
 
     const [img, list] = await Promise.all([loadHtmlImage(api.imageUrl(image.id)), api.getAnnotations(image.id)]);
     if (destroyed || images[index] !== image) return;
@@ -581,6 +604,11 @@ export async function renderEditor(root, pid, iid, nav) {
   }));
 
   const engineSel = $("#engine", root);
+  // The fine-tuned engine exists only after a fine-tuning run on the project page.
+  const ftOpt = engineSel.querySelector('option[value="finetuned"]');
+  ftOpt.disabled = !project.detector_weights;
+  if (ftOpt.disabled) ftOpt.textContent = "Fine-tuned model (fine-tune on the project page first)";
+  if (ftOpt.disabled && prefs.engine === "finetuned") prefs.engine = "auto";
   engineSel.value = prefs.engine;
   engineSel.onchange = () => { prefs.engine = engineSel.value; savePrefs(); };
   const autoCb = $("#auto-label", root);
