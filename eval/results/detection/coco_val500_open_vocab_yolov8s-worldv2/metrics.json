@@ -1,0 +1,34 @@
+{
+  "dataset": "coco_val500",
+  "split": "val",
+  "engine": "open_vocab",
+  "model": "yolov8s-worldv2.pt",
+  "n_images": 500,
+  "n_objects": 3400,
+  "metrics": {
+    "mAP50-95": 0.38955523229629174,
+    "mAP50": 0.5361435452563739,
+    "mAP75": 0.42040232762586727,
+    "mAP_small": 0.2533430484664606,
+    "mAP_medium": 0.4792090601904795,
+    "mAP_large": 0.5332688375941707,
+    "AR1": 0.33611640527885545,
+    "AR10": 0.5384449523682139,
+    "AR100": 0.5756468563981505
+  },
+  "latency": {
+    "mean_ms": 10.535741911712057,
+    "p50_ms": 9.714246727526188,
+    "p95_ms": 15.763618424534796
+  },
+  "unmapped_model_labels": [],
+  "environment": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "ultralytics": "8.4.219",
+    "device": "cuda:0",
+    "gpu": "NVIDIA RTX A6000",
+    "cpu": "x86_64",
+    "time": "2026-11-28 10:05:46"
+  }
+}

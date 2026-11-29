@@ -1,0 +1,98 @@
+[
+  {
+    "ann_id": 391012,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.04234928043562816,
+    "iou_1click": 0.7828066351858578,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1721168,
+    "category": "person",
+    "size": "medium",
+    "iou_box": 0.047216393037896556,
+    "iou_1click": 0.04018960068945705,
+    "noc85": 10
+  },
+  {
+    "ann_id": 2130016,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.06629812438302073,
+    "iou_1click": 0.2664000390186802,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1959123,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.1236599842529223,
+    "iou_1click": 0.7240903539062382,
+    "noc85": 6
+  },
+  {
+    "ann_id": 2132251,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.13930874037216026,
+    "iou_1click": 0.014237852873073945,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1090652,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.1899339558187201,
+    "iou_1click": 0.02264656226349188,
+    "noc85": 9
+  },
+  {
+    "ann_id": 413181,
+    "category": "dining table",
+    "size": "medium",
+    "iou_box": 0.19205298013245034,
+    "iou_1click": 0.3233655274888559,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1722787,
+    "category": "person",
+    "size": "medium",
+    "iou_box": 0.19403698979591838,
+    "iou_1click": 0.39002517306482065,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1129859,
+    "category": "sink",
+    "size": "medium",
+    "iou_box": 0.20897116411534353,
+    "iou_1click": 0.34152092749066615,
+    "noc85": 10
+  },
+  {
+    "ann_id": 391898,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.21236453359141524,
+    "iou_1click": 0.15155010198741978,
+    "noc85": 10
+  },
+  {
+    "ann_id": 689517,
+    "category": "fork",
+    "size": "large",
+    "iou_box": 0.24074307569453202,
+    "iou_1click": 0.5145047478003311,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1966620,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.24694482162695963,
+    "iou_1click": 0.2863396452960452,
+    "noc85": 6
+  }
+]

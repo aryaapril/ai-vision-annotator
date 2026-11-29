@@ -1,0 +1,98 @@
+[
+  {
+    "ann_id": 2130016,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.005390666624878553,
+    "iou_1click": 0.26563032990595,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1721168,
+    "category": "person",
+    "size": "medium",
+    "iou_box": 0.048060310978482804,
+    "iou_1click": 0.1638888888888889,
+    "noc85": 10
+  },
+  {
+    "ann_id": 101158,
+    "category": "chair",
+    "size": "large",
+    "iou_box": 0.06381919262335897,
+    "iou_1click": 0.49586103169956025,
+    "noc85": 4
+  },
+  {
+    "ann_id": 1959123,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.06406601760079525,
+    "iou_1click": 0.7059563347717704,
+    "noc85": 2
+  },
+  {
+    "ann_id": 2132251,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.08224074094460163,
+    "iou_1click": 0.014509399551581025,
+    "noc85": 10
+  },
+  {
+    "ann_id": 573255,
+    "category": "bench",
+    "size": "large",
+    "iou_box": 0.16213050268988258,
+    "iou_1click": 0.019987916624710503,
+    "noc85": 10
+  },
+  {
+    "ann_id": 1535126,
+    "category": "bowl",
+    "size": "large",
+    "iou_box": 0.1827623766933096,
+    "iou_1click": 0.27666502826247236,
+    "noc85": 4
+  },
+  {
+    "ann_id": 391898,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.19232529671616372,
+    "iou_1click": 0.0727352710807824,
+    "noc85": 10
+  },
+  {
+    "ann_id": 710767,
+    "category": "bowl",
+    "size": "large",
+    "iou_box": 0.2133275638251839,
+    "iou_1click": 0.7320538976135124,
+    "noc85": 2
+  },
+  {
+    "ann_id": 98398,
+    "category": "couch",
+    "size": "medium",
+    "iou_box": 0.2249154700742107,
+    "iou_1click": 0.24798023001615815,
+    "noc85": 10
+  },
+  {
+    "ann_id": 414185,
+    "category": "dining table",
+    "size": "large",
+    "iou_box": 0.22511462495541645,
+    "iou_1click": 0.08220823798627003,
+    "noc85": 10
+  },
+  {
+    "ann_id": 393971,
+    "category": "dining table",
+    "size": "medium",
+    "iou_box": 0.23655913978494625,
+    "iou_1click": 0.15737704918032788,
+    "noc85": 10
+  }
+]

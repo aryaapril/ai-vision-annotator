@@ -1,0 +1,59 @@
+{
+  "dataset": "lvis_val500",
+  "split": "val",
+  "engine": "detector",
+  "model": "yolo11x.pt",
+  "n_images": 500,
+  "n_objects": 6728,
+  "metrics": {
+    "mAP50-95": 0.08749589892628881,
+    "mAP50": 0.1100589402344682,
+    "mAP75": 0.09232635703665239,
+    "mAP_small": 0.06651251224520857,
+    "mAP_medium": 0.1277849177718806,
+    "mAP_large": 0.22711838624437947,
+    "AR1": 0.05620616649069343,
+    "AR10": 0.08963681554106803,
+    "AR300": 0.09981630158023692,
+    "APr": 0.0,
+    "n_classes_r": 11,
+    "APc": 0.0,
+    "n_classes_c": 88,
+    "APf": 0.11366536718520902,
+    "n_classes_f": 331
+  },
+  "latency": {
+    "mean_ms": 12.708338563571234,
+    "p50_ms": 12.25212961435318,
+    "p95_ms": 14.212089497596025
+  },
+  "unmapped_model_labels": [
+    "bus",
+    "car",
+    "cell phone",
+    "fire hydrant",
+    "hair drier",
+    "hot dog",
+    "keyboard",
+    "laptop",
+    "microwave",
+    "mouse",
+    "orange",
+    "potted plant",
+    "remote",
+    "skis",
+    "tie",
+    "train",
+    "tv",
+    "wine glass"
+  ],
+  "environment": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "ultralytics": "8.4.219",
+    "device": "cuda:0",
+    "gpu": "NVIDIA RTX A6000",
+    "cpu": "x86_64",
+    "time": "2026-11-28 10:07:35"
+  }
+}

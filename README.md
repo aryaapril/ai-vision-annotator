@@ -31,9 +31,22 @@ hardest images) and checks the dataset's health before export (class balance, bo
 | Documents (Signature) | 0.000 | **0.351** ± 0.112 | **0.543** ± 0.016 |
 | Products (Medical Pills) | 0.731 | **0.788** ± 0.039 | **0.796** ± 0.009 |
 
-CPU models (YOLO-World v2-s, YOLOE-11s); mean ± std over 3 random draws of the example images. All other results
-(COCO / LVIS mAP, SAM clicks, simulated effort, fine-tuning curves) are in
-[`eval/results/summary.md`](eval/results/summary.md).
+CPU models (YOLO-World v2-s, YOLOE-11s); mean ± std over 3 random draws of the example images.
+
+| Fine-tuning in the app (African Wildlife test split, YOLO11x) | mAP50-95 | mAP50 |
+|---|---|---|
+| zero-shot: COCO detector / YOLO-World | 0.390 / 0.534 | 0.445 / 0.606 |
+| fine-tuned on 10 labelled images | 0.677 | 0.790 |
+| fine-tuned on 100 labelled images | 0.816 | 0.956 |
+| fine-tuned on all 1,052 images | 0.857 | 0.971 |
+
+Other results on an RTX A6000:
+* **Effort, simulated:** YOLO11x suggestions save **48 %** of box-labelling time on COCO (1.93× faster).
+* **Segmentation:** SAM 2.1-L reaches 85 % IoU in 3.7 clicks, against at least 8.4 polygon vertices by hand.
+* **Detection:** YOLO11x reaches 0.538 mAP50-95 on COCO; YOLO-World reaches 0.288 on LVIS's 1,203 classes, where
+  YOLO11x reaches 0.087.
+
+Everything is in [`eval/results/summary.md`](eval/results/summary.md).
 
 ## Links
 
@@ -178,7 +191,7 @@ The report is `docs/report.md` (source) → `python scripts/build_report.py` →
 | Fine-tuning | Transfer learning of COCO-pretrained YOLO11 on the images marked done (deterministic 80/20 split) in a background thread; the best checkpoint is activated for the project |
 | Small-data recipe | With Ultralytics' automatic learning rate (AdamW 1.25e-3), fine-tuning on 50 images destroyed the pretrained model within a few epochs (val mAP50-95 0.52 → 0.00, also with plain defaults). `train_hparams` uses AdamW with lr 5e-5 (best of 7 settings in `eval/finetune_recipe.py`: val mAP50-95 0.79, still 0.75 at the last epoch), a weight update after every batch, at least 300 updates and a warmup of at least 100 steps; the best validation epoch is kept |
 | Few-shot rule | With fewer than 50 labelled images, the pretrained backbone (layers 0–9) is frozen and only neck and head are trained (fewer trainable weights, less overfitting) |
-| Active learning | Uncertainty sampling: each unlabelled image is scored by the summed binary entropy of the current model's detection confidences (≥ 0.1); the most uncertain images are labelled first and re-ranked after each fine-tuning. Compared with random selection at 25 / 50 / 100 labelled images, with identical training |
+| Active learning | Uncertainty sampling: each unlabelled image is scored by the summed binary entropy of the current model's detection confidences (≥ 0.1); the most uncertain images are labelled first and re-ranked after each fine-tuning. Compared with random selection at 25 / 50 / 100 labelled images, with identical training: no measurable difference on this dataset (within ±0.01 mAP50-95) |
 | Model check (in-app validation) | The images marked *done* are ground truth; the chosen engine labels them again and is scored (class-aware greedy matching at IoU ≥ 0.5; AP50 with all-point interpolation; P/R/F1 over thresholds 0.05–0.95; F1-optimal threshold recommended; effort with the simulation's per-action costs). No leakage: find similar is leave-one-out, and a fine-tuned model is scored only on its validation split |
 | Dataset health | Class balance, box size relative to the image, objects per image, label provenance (hand vs. AI), warnings (imbalance ≥ 10×, classes with < 10 objects, unreviewed suggestions, boxes < 4 px, unlabelled images) |
 | Export | COCO JSON (boxes + polygons), YOLO detect, YOLO segment, Pascal VOC, always zipped with the images |

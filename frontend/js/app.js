@@ -45,12 +45,33 @@ async function route() {
 async function renderProjects() {
   setCrumbs([{ text: "Projects" }]);
   const projects = await api.listProjects();
+  const tot = projects.reduce((a, p) => ({ img: a.img + p.num_images, obj: a.obj + p.num_annotations,
+    pend: a.pend + (p.num_pending || 0) }), { img: 0, obj: 0, pend: 0 });
   root.innerHTML = `
   <div class="page"><div class="page-inner">
-    <div class="page-head">
-      <div><h1>Projects</h1><p>Each project is one dataset with its own classes.</p></div>
-      <div class="spacer"></div>
-      <button class="btn primary" id="new-btn">+ New project</button>
+    <section class="hero">
+      <div class="hero-text">
+        <div class="eyebrow">AI-assisted image annotation</div>
+        <h1>Label any image.<br><span class="grad">The AI draws, you decide.</span></h1>
+        <p>Your classes, any image domain. Pretrained detectors suggest boxes, <b>Find similar</b> learns a new class
+          from one example, SAM turns a click into a mask, and fine-tuning adapts the model to your project. Every
+          suggestion stays a suggestion until you accept it.</p>
+        <div class="row">
+          <button class="btn primary big" id="new-btn">+ New project</button>
+          ${projects.length ? `<span class="muted hero-stats">${projects.length} project${projects.length > 1 ? "s" : ""} ·
+            ${tot.img} images · ${tot.obj} verified objects${tot.pend ? ` · <span class="warn-text">${tot.pend} to review</span>` : ""}</span>` : ""}
+        </div>
+      </div>
+      ${heroArt()}
+    </section>
+    <ol class="flow">
+      <li><b>1 · Upload</b><span>images or a .zip, any domain</span></li>
+      <li><b>2 · AI suggests</b><span>YOLO11 · YOLO-World · Find similar</span></li>
+      <li><b>3 · You verify</b><span>accept, fix, or click with SAM</span></li>
+      <li><b>4 · Export</b><span>COCO · YOLO · VOC, with images</span></li>
+    </ol>
+    <div class="page-head" style="margin-top:28px">
+      <div><h2 style="margin:0">Projects</h2><p>Each project is one dataset with its own classes.</p></div>
     </div>
     <form class="card hidden" id="new-form" style="margin-bottom:16px">
       <h2>New project</h2>
@@ -65,7 +86,11 @@ async function renderProjects() {
   </div></div>`;
 
   const form = $("#new-form");
-  $("#new-btn").onclick = () => { form.classList.remove("hidden"); form.name.focus(); };
+  $("#new-btn").onclick = () => {
+    form.classList.remove("hidden");
+    form.scrollIntoView({ behavior: "smooth", block: "center" });
+    form.name.focus({ preventScroll: true });
+  };
   $("#cancel-new").onclick = () => form.classList.add("hidden");
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -79,9 +104,46 @@ async function renderProjects() {
   return null;
 }
 
+// Animated illustration: AI suggestions (dashed) appear, then turn solid when verified.
+function heroArt() {
+  return `<div class="hero-art" aria-hidden="true">
+    <svg viewBox="0 0 360 240" role="img">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--hero-sky-1)"/><stop offset="1" stop-color="var(--hero-sky-2)"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="360" height="240" rx="14" fill="url(#sky)"/>
+      <circle cx="292" cy="52" r="20" fill="var(--hero-sun)"/>
+      <path d="M0 176 Q90 150 180 170 T360 160 V240 H0Z" fill="var(--hero-ground)"/>
+      <!-- simple shapes: a tree, an animal, a sign -->
+      <rect x="52" y="104" width="10" height="62" fill="var(--hero-ink)"/>
+      <circle cx="57" cy="96" r="28" fill="var(--hero-leaf)"/>
+      <ellipse cx="190" cy="170" rx="48" ry="24" fill="var(--hero-ink)"/>
+      <circle cx="238" cy="152" r="14" fill="var(--hero-ink)"/>
+      <rect x="160" y="186" width="7" height="22" fill="var(--hero-ink)"/><rect x="210" y="186" width="7" height="22" fill="var(--hero-ink)"/>
+      <rect x="296" y="128" width="34" height="24" rx="3" fill="var(--hero-sign)"/><rect x="311" y="152" width="4" height="40" fill="var(--hero-ink)"/>
+      <g class="hb hb1"><rect x="20" y="62" width="76" height="110" rx="3"/><text x="24" y="56">tree 0.91</text></g>
+      <g class="hb hb2"><rect x="134" y="132" width="126" height="80" rx="3"/><text x="138" y="126">animal 0.87</text></g>
+      <g class="hb hb3"><rect x="290" y="122" width="46" height="74" rx="3"/><text x="270" y="116">sign 0.64</text></g>
+      <g class="cursor"><path d="M0 0 L0 16 L4.5 12 L8 19 L10.5 18 L7 11 L13 11 Z"/></g>
+    </svg>
+    <div class="hero-legend"><span><i class="dash"></i>AI suggestion</span><span><i class="solid"></i>verified by you</span></div>
+  </div>`;
+}
+
 function projectCard(p) {
   const pct = p.num_images ? Math.round((100 * p.num_done) / p.num_images) : 0;
+  const covers = (p.cover_image_ids || []).slice(0, 4);
   return `<div class="card project-card" data-id="${p.id}">
+    <div class="cover cover-${Math.max(covers.length, 1)}">${covers.length
+      ? covers.map((id) => `<img loading="lazy" src="${api.thumbUrl(id)}" alt="">`).join("")
+      : `<div class="cover-empty">no images yet</div>`}
+      <div class="cover-badges">
+        ${p.detector_weights ? `<span class="cover-badge ft" title="This project uses its own fine-tuned model">fine-tuned</span>` : ""}
+        ${p.num_pending ? `<span class="cover-badge" title="AI suggestions waiting for review">${p.num_pending} to review</span>` : ""}
+      </div>
+    </div>
     <h2>${esc(p.name)}</h2>
     <div class="class-pills">${p.classes.map((c) => `<span class="pill"><i style="background:${c.color}"></i>${esc(c.name)}</span>`).join("") || '<span class="muted">no classes</span>'}</div>
     <div class="progress"><div style="width:${pct}%"></div></div>

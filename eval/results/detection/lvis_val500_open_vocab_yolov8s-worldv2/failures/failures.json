@@ -1,0 +1,174 @@
+[
+  {
+    "image": "000000319690.jpg",
+    "fp": 0,
+    "fn": 287,
+    "tp": 1,
+    "fn_classes": [
+      "apple",
+      "awning",
+      "baseball_cap",
+      "box",
+      "crate",
+      "orange_(fruit)",
+      "shirt",
+      "trousers"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000312452.jpg",
+    "fp": 0,
+    "fn": 209,
+    "tp": 0,
+    "fn_classes": [
+      "bus_(vehicle)",
+      "rearview_mirror",
+      "sheep"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000414027.jpg",
+    "fp": 0,
+    "fn": 200,
+    "tp": 0,
+    "fn_classes": [
+      "cone",
+      "motorcycle",
+      "pole"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000345469.jpg",
+    "fp": 0,
+    "fn": 195,
+    "tp": 0,
+    "fn_classes": [
+      "doughnut"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000303713.jpg",
+    "fp": 0,
+    "fn": 169,
+    "tp": 2,
+    "fn_classes": [
+      "baseball_cap",
+      "chair",
+      "duffel_bag",
+      "laptop_computer",
+      "polo_shirt",
+      "scoreboard",
+      "sock",
+      "tennis_ball",
+      "tennis_racket"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000004809.jpg",
+    "fp": 0,
+    "fn": 155,
+    "tp": 1,
+    "fn_classes": [
+      "cake",
+      "cupcake",
+      "drawer",
+      "tablecloth"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000184664.jpg",
+    "fp": 0,
+    "fn": 110,
+    "tp": 2,
+    "fn_classes": [
+      "cellular_telephone",
+      "knife",
+      "legume",
+      "plate",
+      "sausage"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000079969.jpg",
+    "fp": 0,
+    "fn": 105,
+    "tp": 1,
+    "fn_classes": [
+      "handle",
+      "jersey",
+      "sock",
+      "sunglasses",
+      "tennis_ball",
+      "umbrella",
+      "watch",
+      "wristlet"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000417650.jpg",
+    "fp": 0,
+    "fn": 94,
+    "tp": 1,
+    "fn_classes": [
+      "cover",
+      "drawer",
+      "magnet",
+      "pen"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000171413.jpg",
+    "fp": 0,
+    "fn": 93,
+    "tp": 4,
+    "fn_classes": [
+      "book",
+      "box",
+      "cistern",
+      "cleansing_agent",
+      "mop",
+      "paper_towel",
+      "shovel",
+      "soap",
+      "toilet_tissue"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000533816.jpg",
+    "fp": 0,
+    "fn": 91,
+    "tp": 1,
+    "fn_classes": [
+      "banner",
+      "blazer",
+      "camera",
+      "chair",
+      "jacket",
+      "microphone",
+      "skirt",
+      "trousers",
+      "visor"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "000000556248.jpg",
+    "fp": 0,
+    "fn": 68,
+    "tp": 0,
+    "fn_classes": [
+      "bird"
+    ],
+    "fp_classes": []
+  }
+]

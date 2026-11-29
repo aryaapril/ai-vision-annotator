@@ -587,6 +587,7 @@ export class AnnotCanvas {
     ctx.restore();
 
     const vis = this.visibleAnns();
+    this._labels = []; // label tags placed so far in this frame (avoid stacking them on top of each other)
     // non-selected first, selected on top
     for (const a of vis) if (a.uid !== this.selected) this._drawAnn(a, false);
     const sel = vis.find((a) => a.uid === this.selected);
@@ -618,6 +619,28 @@ export class AnnotCanvas {
     }
   }
 
+  // Label tag position for a box at screen (sx, sy) with screen height bh: above the box, else inside its top,
+  // else below it, else shifted right of the label it collides with. Two suggestions on the same object
+  // (e.g. from two models) then stay readable instead of hiding each other.
+  _placeLabel(sx, sy, bh, tw) {
+    const H = 16;
+    const hit = (x, y) => this._labels.some((r) => x < r.x + r.w && x + tw > r.x && y < r.y + H && y + H > r.y);
+    const cands = [sy - H, sy + 1, sy + bh - H - 1, sy + bh + 1].filter((y) => y >= 0 && y + H <= this.ch);
+    let pos = null;
+    for (const y of cands.length ? cands : [Math.max(0, sy)]) if (!hit(sx, y)) { pos = [sx, y]; break; }
+    if (!pos) {
+      const y = cands[0] ?? Math.max(0, sy);
+      let x = sx;
+      for (let i = 0; i < 6 && hit(x, y); i++) {
+        const r = this._labels.find((q) => x < q.x + q.w && x + tw > q.x && y < q.y + H && y + H > q.y);
+        x = r.x + r.w + 2;
+      }
+      pos = [x, y];
+    }
+    this._labels.push({ x: pos[0], y: pos[1], w: tw });
+    return pos;
+  }
+
   _drawAnn(a, selected) {
     const ctx = this.ctx;
     const color = this._color(a);
@@ -641,12 +664,12 @@ export class AnnotCanvas {
     if (pending && a.score != null) text += ` ${(a.score * 100).toFixed(0)}%`;
     ctx.font = "600 11px system-ui, sans-serif";
     const tw = ctx.measureText(text).width + 8;
-    const ty = sy - 16 < 0 ? sy : sy - 16;
+    const [tx, ty] = this._placeLabel(sx, sy, a.bbox[3] * this.view.scale, tw);
     ctx.fillStyle = pending ? "rgba(15,18,24,.85)" : color;
-    ctx.fillRect(sx, ty, tw, 16);
-    if (pending) { ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(sx + 0.5, ty + 0.5, tw - 1, 15); }
+    ctx.fillRect(tx, ty, tw, 16);
+    if (pending) { ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, 15); }
     ctx.fillStyle = pending ? color : "#0b0d12";
-    ctx.fillText(text, sx + 4, ty + 12);
+    ctx.fillText(text, tx + 4, ty + 12);
 
     if (selected && this.tool === "select") {
       ctx.fillStyle = "#fff";

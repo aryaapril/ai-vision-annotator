@@ -1,0 +1,201 @@
+[
+  {
+    "image": "000000160728.jpg",
+    "fp": 5,
+    "fn": 30,
+    "tp": 7,
+    "fn_classes": [
+      "boat",
+      "car",
+      "person",
+      "surfboard"
+    ],
+    "fp_classes": [
+      "boat",
+      "person"
+    ]
+  },
+  {
+    "image": "000000546219.jpg",
+    "fp": 3,
+    "fn": 25,
+    "tp": 16,
+    "fn_classes": [
+      "bottle",
+      "bowl",
+      "chair",
+      "cup",
+      "fork",
+      "knife",
+      "person",
+      "spoon",
+      "wine glass"
+    ],
+    "fp_classes": [
+      "person"
+    ]
+  },
+  {
+    "image": "000000156278.jpg",
+    "fp": 3,
+    "fn": 24,
+    "tp": 4,
+    "fn_classes": [
+      "apple",
+      "book",
+      "bowl",
+      "chair",
+      "knife",
+      "refrigerator",
+      "sink"
+    ],
+    "fp_classes": [
+      "bowl",
+      "dining table",
+      "oven"
+    ]
+  },
+  {
+    "image": "000000309391.jpg",
+    "fp": 4,
+    "fn": 23,
+    "tp": 12,
+    "fn_classes": [
+      "bicycle",
+      "bus",
+      "car",
+      "person",
+      "traffic light"
+    ],
+    "fp_classes": [
+      "car",
+      "traffic light",
+      "truck"
+    ]
+  },
+  {
+    "image": "000000229659.jpg",
+    "fp": 4,
+    "fn": 21,
+    "tp": 8,
+    "fn_classes": [
+      "bottle",
+      "chair",
+      "dining table",
+      "tv"
+    ],
+    "fp_classes": [
+      "chair",
+      "dining table",
+      "person"
+    ]
+  },
+  {
+    "image": "000000179174.jpg",
+    "fp": 12,
+    "fn": 12,
+    "tp": 10,
+    "fn_classes": [
+      "person",
+      "suitcase",
+      "umbrella"
+    ],
+    "fp_classes": [
+      "person",
+      "suitcase",
+      "traffic light"
+    ]
+  },
+  {
+    "image": "000000474021.jpg",
+    "fp": 1,
+    "fn": 22,
+    "tp": 3,
+    "fn_classes": [
+      "book",
+      "bottle",
+      "clock",
+      "couch",
+      "person",
+      "remote"
+    ],
+    "fp_classes": [
+      "remote"
+    ]
+  },
+  {
+    "image": "000000025394.jpg",
+    "fp": 11,
+    "fn": 11,
+    "tp": 13,
+    "fn_classes": [
+      "bottle",
+      "wine glass"
+    ],
+    "fp_classes": [
+      "bottle",
+      "dining table",
+      "wine glass"
+    ]
+  },
+  {
+    "image": "000000137727.jpg",
+    "fp": 2,
+    "fn": 19,
+    "tp": 7,
+    "fn_classes": [
+      "backpack",
+      "car",
+      "handbag",
+      "person",
+      "suitcase"
+    ],
+    "fp_classes": [
+      "train",
+      "truck"
+    ]
+  },
+  {
+    "image": "000000128148.jpg",
+    "fp": 1,
+    "fn": 19,
+    "tp": 3,
+    "fn_classes": [
+      "book",
+      "chair",
+      "dining table",
+      "potted plant"
+    ],
+    "fp_classes": [
+      "chair"
+    ]
+  },
+  {
+    "image": "000000183391.jpg",
+    "fp": 2,
+    "fn": 18,
+    "tp": 9,
+    "fn_classes": [
+      "chair",
+      "person"
+    ],
+    "fp_classes": [
+      "person"
+    ]
+  },
+  {
+    "image": "000000307074.jpg",
+    "fp": 5,
+    "fn": 15,
+    "tp": 5,
+    "fn_classes": [
+      "car",
+      "stop sign",
+      "traffic light"
+    ],
+    "fp_classes": [
+      "car",
+      "traffic light"
+    ]
+  }
+]

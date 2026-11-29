@@ -146,11 +146,18 @@ def table(doc: Document, rows: list[list[str]]) -> None:
             p = cell.paragraphs[0]
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.line_spacing = 1.0
+            # keep short tables on one page (no header stranded at a page end)
+            p.paragraph_format.keep_with_next = len(rows) <= 12 and i < len(rows) - 1
             inline(p, text.strip(), size=small)
             if i == 0:
                 for r in p.runs:
                     r.bold = True
                 _shade(cell._tc, "E8EEFB")
+    for i, row in enumerate(t.rows):  # a row never breaks across pages; long tables repeat their header
+        tr_pr = row._tr.get_or_add_trPr()
+        tr_pr.append(OxmlElement("w:cantSplit"))
+        if i == 0:
+            tr_pr.append(OxmlElement("w:tblHeader"))
     for j, w in enumerate(widths):  # column widths too (Word honours cells, LibreOffice/Google honour grid)
         t.columns[j].width = Cm(w)
     doc.add_paragraph().paragraph_format.space_after = Pt(2)

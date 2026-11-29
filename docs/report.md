@@ -3,8 +3,8 @@
 **Module:** AI Vision (m_ADSA_028-HD), SRH University Heidelberg · **Examiner:** Prof. Dr.-Ing. Binh Vu
 **Author:** Arya Deepak Shinde · **Code:** https://github.com/aryaapril/ai-vision-annotator · **Date:** 30 November 2026
 
-> Placeholders written as ⟨…⟩ are filled from `eval/results/summary.md` (full GPU run). Every number in this
-> report is produced by a script in `eval/`; the command is given next to each table.
+> Every number in this report is produced by a script in `eval/` (full GPU run on an NVIDIA RTX A6000 unless stated
+> otherwise; collected in `eval/results/summary.md`); the command is given next to each table.
 
 ---
 
@@ -227,13 +227,25 @@ COCO val2017 (500 random images, seed 0, unseen by the detector), COCO-standard 
 
 | Model | Dataset | mAP50-95 | mAP50 | APr / APc / APf | ms / image |
 |---|---|---|---|---|---|
-| YOLO11x | COCO val | ⟨…⟩ | ⟨…⟩ | – | ⟨…⟩ |
-| YOLO11s (CPU default) | COCO val | ⟨…⟩ | ⟨…⟩ | – | ⟨…⟩ |
-| YOLO-World v2-x | COCO val | ⟨…⟩ | ⟨…⟩ | – | ⟨…⟩ |
-| YOLO-World v2-x | LVIS val | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ |
+| YOLO11x (GPU default) | COCO val | 0.538 | 0.701 | – | 13 |
+| YOLO11s (CPU default) | COCO val | 0.454 | 0.614 | – | 9 |
+| YOLO-World v2-x | COCO val | 0.480 | 0.637 | – | 11 |
+| YOLO11x | LVIS val | 0.087 | 0.110 | 0.000 / 0.000 / 0.114 | 13 |
+| YOLO-World v2-x | LVIS val | 0.288 | 0.381 | 0.200 / 0.146 / 0.329 | 13 |
 
-*Interpretation (fill in):* ⟨closed-set vs open-vocabulary on COCO; drop from frequent to rare classes on LVIS →
-motivates find similar and fine-tuning⟩.
+Latency on an RTX A6000 (`python -m eval.run_all --profile full`; all YOLO11 sizes n–x and YOLO-World s are in
+`eval/results/summary.md`).
+
+**Interpretation.**
+
+* **On classes it was trained for, the closed-set detector is best**: YOLO11x beats YOLO-World-x on COCO by 0.058
+  mAP50-95. This is why the app routes class names that YOLO11 knows to YOLO11 (§4.1).
+* **Beyond those 80 classes it has nothing to offer**: on LVIS (1,203 classes) YOLO11x scores 0.087, and 0.000 on
+  rare and common classes. YOLO-World with the class names as prompts reaches 0.288, more than 3× as much. This is why
+  every other class name goes to YOLO-World.
+* **Text prompts weaken for unusual classes**: YOLO-World's AP falls from 0.329 (frequent) to 0.200 (rare). (Common
+  classes score lower than rare ones in this 500-image sample; with few rare-class objects these sub-scores are
+  noisy.) For classes or domains that text describes poorly, the app has find similar (§5.4) and fine-tuning (§5.3).
 
 ### 5.2 Segmentation quality and clicks (SAM vs manual polygons)
 
@@ -244,8 +256,25 @@ IoU (a lower bound, favourable to manual drawing). IoU is measured on the stored
 
 | Model | mIoU box prompt | mIoU 1 click (app rule) | 1 click (argmax) | NoC@85 | NoC@90 | manual vertices@85 | click reduction |
 |---|---|---|---|---|---|---|---|
-| SAM 2.1-L | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ |
-| MobileSAM | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ |
+| SAM 2.1-L (GPU default) | 0.837 | 0.713 | 0.711 | 3.67 | 5.70 | 8.4 | 2.3× |
+| SAM 2.1-B | 0.834 | 0.707 | 0.705 | 4.03 | 6.02 | 8.4 | 2.1× |
+| SAM 2.1-T | 0.821 | 0.658 | 0.653 | 4.16 | 6.21 | 8.4 | 2.0× |
+| MobileSAM (CPU default) | 0.795 | 0.632 | 0.558 | 4.86 | 6.87 | 8.4 | 1.7× |
+
+1,000 instances per model. NoC@k: clicks until IoU ≥ k % (at most 10). Click reduction = manual vertices@85 / NoC@85.
+
+**Interpretation.**
+
+* **A box is the best prompt**: 0.84 mIoU from one box with SAM 2.1-L. This is what *Boxes → masks* uses, so turning
+  the detector's boxes into polygons costs no clicks at all.
+* **Clicking is 2.3× cheaper than drawing**: SAM 2.1-L reaches 85 % IoU in 3.7 clicks on average, while even a perfect
+  manual annotator needs 8.4 polygon vertices for the same IoU. Real manual polygons need more, so this understates
+  the saving.
+* **The whole-object rule matters for the small model only.** It raises MobileSAM's single-click mIoU from 0.558 to
+  0.632; for SAM 2.1 the difference is negligible (0.711 vs 0.713), presumably because SAM 2.1's top-scored mask is
+  already the whole object in most cases. The rule is kept because it did not hurt any of the four models.
+* **Model size**: SAM 2.1-L is the most accurate and still fast (15 ms to encode an image, 5 ms per click on the
+  A6000), so it is the GPU default; MobileSAM keeps the CPU version usable.
 
 ### 5.3 Fine-tuning and active learning (African Wildlife)
 
@@ -270,7 +299,8 @@ the warmup, accumulation or freezing. With a 25× smaller rate, training is stab
 the same score (a difference of 0.01 is within the noise of one seed), but 5·10⁻⁵ *stays* there (0.753 at the end vs
 0.620). That matters in the app: its validation split is only 20 % of a few dozen images, so picking the best
 epoch is noisy, and a stable run makes that choice uncritical.
-Figure: `eval/results/finetune/recipe/recipe_k50.png`.
+
+![Fine-tuning recipe check: validation mAP50-95 per epoch, 50 labelled images](../eval/results/finetune/recipe/recipe_k50.png)
 
 **Learning curve** (`eval/finetune_curve.py`). Zero-shot baselines against YOLO11x fine-tuned with the app's recipe
 and freezing rule on k = 10, 25, 50, 100 and all 1,052 train images, reported on the held-out **test** split.
@@ -280,17 +310,41 @@ which images were labelled.
 
 | Setting | mAP50-95 (test) | mAP50 (test) |
 |---|---|---|
-| COCO detector, zero-shot | ⟨…⟩ | ⟨…⟩ |
-| YOLO-World, zero-shot | ⟨…⟩ | ⟨…⟩ |
-| fine-tuned, 10 images | ⟨…⟩ | ⟨…⟩ |
-| fine-tuned, 25 images (random / active) | ⟨…⟩ / ⟨…⟩ | ⟨…⟩ / ⟨…⟩ |
-| fine-tuned, 50 images (random / active) | ⟨…⟩ / ⟨…⟩ | ⟨…⟩ / ⟨…⟩ |
-| fine-tuned, 100 images (random / active) | ⟨…⟩ / ⟨…⟩ | ⟨…⟩ / ⟨…⟩ |
-| fine-tuned, all 1,052 images | ⟨…⟩ | ⟨…⟩ |
+| COCO detector (YOLO11x), zero-shot | 0.390 | 0.445 |
+| YOLO-World v2-x, zero-shot | 0.534 | 0.606 |
+| fine-tuned, 10 images | 0.677 | 0.790 |
+| fine-tuned, 25 images (random / active) | 0.765 / 0.761 | 0.897 / 0.879 |
+| fine-tuned, 50 images (random / active) | 0.794 / 0.800 | 0.927 / 0.940 |
+| fine-tuned, 100 images (random / active) | 0.816 / 0.824 | 0.956 / 0.953 |
+| fine-tuned, all 1,052 images | **0.857** | **0.971** |
 
-Figure: `eval/results/finetune/wildlife/learning_curve.png`. *Interpretation (fill in):* ⟨how many images until the
-fine-tune beats zero-shot; whether active learning beats random at equal k (one seed, so small differences are not
-conclusive)⟩.
+Per class (AP50-95, random selection):
+
+| Images | buffalo (new) | rhino (new) | elephant (COCO) | zebra (COCO) |
+|---|---|---|---|---|
+| 10 | 0.648 | 0.439 | 0.785 | 0.834 |
+| 25 | 0.788 | 0.738 | 0.715 | 0.818 |
+| 50 | 0.787 | 0.798 | 0.764 | 0.830 |
+| 100 | 0.744 | 0.853 | 0.820 | 0.849 |
+| 1,052 | 0.860 | 0.891 | 0.840 | 0.837 |
+
+![Learning curve: suggestion quality vs. labelled images](../eval/results/finetune/wildlife/learning_curve.png)
+
+**Interpretation.**
+
+* **Ten labelled images already beat both zero-shot models** (0.677 vs 0.534 for YOLO-World and 0.390 for the COCO
+  detector). With 100 images the fine-tuned model reaches 0.816, **95 % of what all 1,052 images give** (0.857), at
+  under a tenth of the labelling. In the app, this is the point where the user mostly verifies instead of drawing.
+* **New classes are learned, known ones are kept.** Rhino, which COCO does not contain, rises from 0.44 to 0.85 between
+  10 and 100 images. Zebra, which COCO contains, starts high and stays high (0.83 → 0.85). This is what the low
+  learning rate preserves; with Ultralytics' automatic rate the known classes were lost too (recipe check above).
+* **Active learning gives no measurable gain here.** Differences to random selection are below 0.01 mAP50-95 at every
+  k (−0.004, +0.006, +0.008), within the noise of a single seed. A plausible reason is that this dataset is small and
+  balanced (four visually distinct classes, evenly represented), so random images are already informative. Active
+  learning is kept as an option (uncertainty sampling is a standard technique, Settles, 2009, and costs the user
+  nothing), but this evaluation does not show a benefit and the report does not claim one.
+* Individual per-class values are noisy (buffalo dips from 0.79 to 0.74 between 50 and 100 images); the overall trend is
+  what one run can support.
 
 ### 5.4 Other image domains: find similar vs. text prompt
 
@@ -326,8 +380,9 @@ mAP50 on held-out images; mean ± std over 3 random draws of the k example image
   and on animals from k = 5 (0.635 vs 0.540). On animals, one example is about as good as the name (0.531 vs
   0.540), so the app's auto-label remains the right first step there, and find similar takes over once a few
   images are labelled.
-* **No training is involved.** These gains come before any fine-tuning. Fine-tuning (§5.3) is the next step once
-  dozens of images are labelled.
+* **No training is involved.** These gains come before any fine-tuning, and work from the first labelled image.
+  Fine-tuning (§5.3) is the next step: from about ten labelled images it raises quality further (on the animals,
+  0.790 mAP50 with YOLO11x after 10 images).
 
 ### 5.5 Effort saved: manual vs. assisted
 
@@ -335,13 +390,22 @@ mAP50 on held-out images; mean ± std over 3 random draws of the k example image
 turns the suggestions above the confidence slider into the ground truth with the cheapest edits: accept, adjust,
 relabel, delete, or draw a missing object. The manual baseline draws every object. Action counts need no
 assumptions. Time uses literature costs that are deliberately favourable to manual labelling (draw 7.0 s,
-Papadopoulos et al. 2017; verify 1.6 s, Papadopoulos et al. 2016). A threshold sweep chose the app's default
-slider value.
+Papadopoulos et al. 2017; verify 1.6 s, Papadopoulos et al. 2016). A sweep over the confidence threshold found 0.15
+optimal for both YOLO11n and YOLO11x, and that is the app's default slider value.
 
-| Detector | threshold | manual s/object | assisted s/object | time saved | objects drawn by hand |
-|---|---|---|---|---|---|
-| YOLO11x | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ % | ⟨…⟩ % |
-| YOLO-World (LVIS) | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ % | ⟨…⟩ % |
+| Detector (dataset) | threshold | manual s/object | assisted s/object | time saved | speed-up | objects drawn by hand |
+|---|---|---|---|---|---|---|
+| YOLO11x (COCO, 3,400 objects) | 0.15 (app default) | 7.00 | 3.62 | **48.2 %** | 1.93× | 25.0 % |
+| YOLO11n (COCO) | 0.15 (app default) | 7.00 | 4.44 | 36.6 % | 1.58× | 38.6 % |
+| YOLO-World v2-x (LVIS, 6,728 objects) | 0.05 (best) | 7.00 | 5.44 | 22.3 % | 1.29× | 64.8 % |
+| YOLO-World v2-x (LVIS) | 0.3 | 7.00 | 6.06 | 13.4 % | 1.15× | 81.4 % |
+
+**Interpretation.** On everyday classes the AI almost halves the labelling time: with YOLO11x, three in four objects
+come from a suggestion (accepted, adjusted or relabelled), and the annotator draws the remaining 25 %. On LVIS's long
+tail of 1,203 classes the saving is smaller (22 %), because two thirds of the objects still have to be drawn, but it
+is positive at both thresholds measured. That gap is what find similar and fine-tuning close for a user's own
+classes (§5.3–5.4). The best threshold also differs between the two settings (0.15 vs 0.05), which is why the in-app
+model check (§4.6) recommends a threshold per project instead of relying on one global value.
 
 **(b) User study with the app's own effort log.** I labelled ⟨N⟩ of my own photos (⟨classes⟩), alternating blocks
 of 5 images between *Manual* and *AI-assisted* mode so practice effects hit both modes equally. Active time excludes
@@ -358,8 +422,13 @@ test).
 Each experiment saves the images with the most errors at the app's operating threshold (TP blue, FP red, FN
 yellow): `eval/results/detection/*/failures/`, `eval/results/similar/*/failures/`. Typical failures:
 
-* **Small and occluded objects** are missed by the detectors (FN), e.g. ⟨example from detection failures⟩.
-* **Rare class names:** YOLO-World's AP drops sharply for LVIS rare classes (§5.1).
+* **Missed objects are the main remaining cost.** Even with YOLO11x at the app's threshold, 25 % of COCO objects get
+  no usable suggestion and are drawn by hand (§5.5); the 12 images with the most errors per model are in
+  `eval/results/detection/*/failures/`.
+* **Unusual class names:** YOLO-World's AP drops from 0.329 on frequent to 0.200 on rare LVIS classes (§5.1), and on
+  MRI scans and documents a class name finds nothing at all (§5.4).
+* **New classes with very few labels:** after fine-tuning on 10 images, rhino reaches only 0.44 AP50-95 while the
+  COCO classes are near 0.8 (§5.3); it takes about 25 labelled images to catch up.
 * **Look-alike classes in find similar.** It matches appearance, not meaning. On African Wildlife, the worst images
   confuse the large grey animals: rhino ↔ elephant ↔ buffalo. For example, on `3 (209).jpg` (k = 5, threshold 0.3)
   all 3 rhinos are missed and 3 boxes labelled "elephant" are wrong.

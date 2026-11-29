@@ -48,6 +48,8 @@ class ProjectOut(ORM):
     num_images: int = 0
     num_done: int = 0
     num_annotations: int = 0
+    num_pending: int = 0  # AI suggestions waiting for review
+    cover_image_ids: list[int] = []  # up to 4 images for the project card
 
 
 # ------------------------------------------------------------------ images

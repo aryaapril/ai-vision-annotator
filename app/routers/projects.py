@@ -40,8 +40,17 @@ def _project_out(db: Session, p: Project) -> ProjectOut:
         )
         or 0
     )
+    n_pending = (
+        db.scalar(
+            select(func.count(Annotation.id))
+            .join(Image)
+            .where(Image.project_id == p.id, Annotation.status == "pending")
+        )
+        or 0
+    )
     out = ProjectOut.model_validate(p)
-    out.num_images, out.num_done, out.num_annotations = n_images, n_done, n_ann
+    out.num_images, out.num_done, out.num_annotations, out.num_pending = n_images, n_done, n_ann, n_pending
+    out.cover_image_ids = list(db.scalars(select(Image.id).where(Image.project_id == p.id).order_by(Image.id).limit(4)))
     return out
 
 
