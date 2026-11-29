@@ -119,7 +119,9 @@ pytest                                                   # API, exports, geometr
 
 Optional environment variables: `DEVICE` (`auto`/`cpu`/`cuda`), `DETECTOR_MODEL`, `OPEN_VOCAB_MODEL`,
 `SEGMENTER_MODEL`, `VISUAL_PROMPT_MODEL` (default `auto`: large models on GPU, small ones on CPU),
-`PRELOAD_MODELS`, `DATA_DIR`, `PORT`.
+`PRELOAD_MODELS`, `DATA_DIR`, `PORT`, `ACCESS_KEY` (when set, every request needs the key: open the app once
+with `?key=<key>`, the browser keeps it in a cookie; use it whenever the app is reachable from outside, e.g.
+through a tunnel).
 
 ## Run the prototype
 

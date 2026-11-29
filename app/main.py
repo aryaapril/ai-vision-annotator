@@ -6,11 +6,12 @@ Run in Docker: docker compose up
 from __future__ import annotations
 
 import logging
+import secrets
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
@@ -21,6 +22,7 @@ from .routers import ai, images, projects, stats
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("annotator")
+ACCESS_COOKIE = "annotator_key"
 
 
 def _preload() -> None:
@@ -49,6 +51,23 @@ app = FastAPI(
     "human-in-the-loop fine-tuning, COCO/YOLO/VOC export.",
     lifespan=lifespan,
 )
+
+@app.middleware("http")
+async def require_access_key(request: Request, call_next):
+    """With ACCESS_KEY set (public tunnel), refuse every request without the key. The key is given once
+    in the URL (?key=...) and then kept in an HttpOnly cookie, so the frontend needs no changes."""
+    key = settings.access_key
+    if not key:
+        return await call_next(request)
+    given = request.query_params.get("key")
+    if secrets.compare_digest(request.cookies.get(ACCESS_COOKIE, ""), key) or (given and secrets.compare_digest(given, key)):
+        response = await call_next(request)
+        if given:  # remember it for all later requests (API calls, images, thumbnails)
+            response.set_cookie(ACCESS_COOKIE, key, httponly=True, samesite="lax",
+                                secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https")
+        return response
+    return PlainTextResponse("Access denied: open the link with ?key=<access key>.", status_code=401)
+
 
 app.include_router(projects.router)
 app.include_router(images.router)

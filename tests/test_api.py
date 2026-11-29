@@ -160,3 +160,24 @@ def test_finetune_requires_done_images(client, project):
     r = client.post(f"/api/projects/{project['id']}/finetune", json={"epochs": 1})
     assert r.status_code == 409
     assert "at least" in r.json()["detail"]
+
+
+def test_access_key_protects_every_request(client):
+    """Behind a public tunnel (ACCESS_KEY set) nothing is reachable without the key; the key is given
+    once in the URL and then remembered in a cookie. Without ACCESS_KEY the app is open (default)."""
+    from app.config import settings
+
+    object.__setattr__(settings, "access_key", "s3cret")
+    try:
+        client.cookies.clear()
+        assert client.get("/api/projects").status_code == 401
+        assert client.get("/").status_code == 401
+        assert client.get("/static/js/app.js").status_code == 401
+        assert client.get("/?key=wrong").status_code == 401
+        r = client.get("/?key=s3cret")
+        assert r.status_code == 200 and "annotator_key" in r.cookies
+        assert client.get("/api/projects").status_code == 200  # cookie from now on
+    finally:
+        object.__setattr__(settings, "access_key", "")
+        client.cookies.clear()
+    assert client.get("/api/projects").status_code == 200

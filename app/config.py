@@ -37,6 +37,10 @@ class Settings:
     # Load models at startup instead of on first request.
     preload_models: bool = field(default_factory=lambda: _env("PRELOAD_MODELS", "0") == "1")
 
+    # Optional shared secret for running behind a public tunnel. When set, every request needs it
+    # (once as ?key=..., then remembered in a cookie). Empty = no check (local use, tests).
+    access_key: str = field(default_factory=lambda: _env("ACCESS_KEY", ""))
+
     max_upload_mb: int = field(default_factory=lambda: int(_env("MAX_UPLOAD_MB", "50")))
     thumbnail_size: int = 256
 
