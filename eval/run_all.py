@@ -63,7 +63,7 @@ def main():
     ap.add_argument("--profile", choices=sorted(PROFILES), default="quick")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--summary-only", action="store_true")
-    ap.add_argument("--skip", nargs="*", default=[], help="detection lvis segmentation effort finetune similar")
+    ap.add_argument("--skip", nargs="*", default=[], help="detection lvis segmentation effort routing finetune similar")
     args = ap.parse_args()
     P = PROFILES[args.profile]
     n = P["n"]
@@ -74,7 +74,7 @@ def main():
         run("data: COCO", ["eval.datasets", "coco", "--n", str(n)], Path("/nonexistent"), True, log)
         if "lvis" not in args.skip:
             run("data: LVIS", ["eval.datasets", "lvis", "--n", str(n)], Path("/nonexistent"), True, log)
-        if "finetune" not in args.skip or "similar" not in args.skip:
+        if not {"finetune", "similar", "routing"} <= set(args.skip):
             run("data: wildlife", ["eval.datasets", "wildlife"], Path("/nonexistent"), True, log)
         if "similar" not in args.skip:
             run("data: other domains", ["eval.datasets", "domains"], Path("/nonexistent"), True, log)
@@ -117,6 +117,12 @@ def main():
                 run(f"effort LVIS {ov}", ["eval.simulate_effort", "--dataset", lvis, "--predictions",
                                           str(RESULTS_DIR / "detection" / det_tag / "predictions.json"), "--tag", det_tag],
                     RESULTS_DIR / "effort" / det_tag / "effort.json", args.force, log)
+
+        if "routing" not in args.skip:
+            d, o = P["effort_model"], P["open_vocab"][-1]
+            run("routing: hybrid vs YOLO-World vs arbitrated (wildlife)",
+                ["eval.eval_routing", "--detector", d, "--open-vocab", o],
+                RESULTS_DIR / "routing" / f"wildlife_{Path(d).stem}_{Path(o).stem}" / "metrics.json", args.force, log)
 
         if "finetune" not in args.skip:
             ft = P["finetune"]
@@ -198,6 +204,16 @@ def write_summary(profile: str, log: list) -> None:
                   md_table(eff_rows, list(eff_rows[0].keys()),
                            {"manual s/obj": "{:.2f}", "assisted s/obj": "{:.2f}", "time saved %": "{:.1f}",
                             "speed-up": "{:.2f}x", "drawn by hand %": "{:.1f}"}), ""]
+
+    for p in sorted((R / "routing").glob("*/metrics.json")) if (R / "routing").exists() else []:
+        m = _load(p)
+        rows = [{"routing": k, "mAP50-95": v["mAP50-95"], "mAP50": v["mAP50"], **v["per_class_AP50-95"]}
+                for k, v in m["variants"].items()]
+        cols = list(rows[0].keys())
+        parts += [f"## Routing in a mixed project ({m['dataset']} {m['split']}, {m['detector']} + {m['open_vocab']})\n",
+                  f"Known to YOLO11: {', '.join(m['known'])}; not: {', '.join(m['unknown'])}. "
+                  f"Removed by arbitration: {m['removed_by_arbitration']}. Per-class columns: AP50-95.\n",
+                  md_table(rows, cols, {c: "{:.3f}" for c in cols if c != "routing"}), ""]
 
     rc = _load(R / "finetune" / "recipe" / "recipe_k50.json")
     if rc:

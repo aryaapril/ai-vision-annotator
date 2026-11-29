@@ -1,0 +1,59 @@
+{
+  "dataset": "wildlife",
+  "split": "test",
+  "detector": "yolo11x.pt",
+  "open_vocab": "yolov8x-worldv2.pt",
+  "known": [
+    "elephant",
+    "zebra"
+  ],
+  "unknown": [
+    "buffalo",
+    "rhino"
+  ],
+  "removed_by_arbitration": {
+    "closed": 20,
+    "world": 10
+  },
+  "variants": {
+    "hybrid": {
+      "mAP50-95": 0.5123573223904041,
+      "mAP50": 0.5834205136378855,
+      "per_class_AP50-95": {
+        "buffalo": 0.4916,
+        "elephant": 0.6824,
+        "rhino": 0.005,
+        "zebra": 0.8705
+      }
+    },
+    "open_vocab": {
+      "mAP50-95": 0.5283658837819016,
+      "mAP50": 0.6007461866018903,
+      "per_class_AP50-95": {
+        "buffalo": 0.5112,
+        "elephant": 0.7543,
+        "rhino": 0.0,
+        "zebra": 0.848
+      }
+    },
+    "arbitrated": {
+      "mAP50-95": 0.523772986900691,
+      "mAP50": 0.5953437803751589,
+      "per_class_AP50-95": {
+        "buffalo": 0.5074,
+        "elephant": 0.7172,
+        "rhino": 0.0,
+        "zebra": 0.8705
+      }
+    }
+  },
+  "environment": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "ultralytics": "8.4.219",
+    "device": "cuda:0",
+    "gpu": "NVIDIA RTX A6000",
+    "cpu": "x86_64",
+    "time": "2026-11-29 16:13:32"
+  }
+}

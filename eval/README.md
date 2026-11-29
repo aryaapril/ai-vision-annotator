@@ -84,7 +84,15 @@ Tests the "any image domain, new classes" requirement on four held-out sets: **A
 It writes `similar/summary.md`, `similar/plot.png`, and per dataset `metrics.json` (every run, with the reference
 images used) and `failures/` (k = 5).
 
-### 6. User study, real effort: `analyze_user_study.py`
+### 6. Routing in a mixed project: `eval_routing.py`
+African Wildlife mixes classes YOLO11 knows (elephant, zebra) with classes it does not (buffalo, rhino). On the
+test split, three ways of combining the two detectors are compared with COCO mAP: plain hybrid routing (known
+names → YOLO11, rest → YOLO-World), YOLO-World for all classes, and the app's arbitration
+(`app/services/detection.py: arbitrate`), where YOLO-World sees all names and decides the class where its boxes
+overlap YOLO11's. Raw detections are cached in `raw_detections.json`, so the variants are re-scored without re-running
+the models.
+
+### 7. User study, real effort: `analyze_user_study.py`
 See the protocol below. The input is the CSV from the project page (*Download session log*) or the SQLite
 database directly.
 

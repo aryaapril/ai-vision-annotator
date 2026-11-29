@@ -112,9 +112,15 @@ project. No annotation tool is forked or wrapped, and no model is called through
   detector's vocabulary. Any class that can be named can be pre-labelled without training.
 * **Routing (`auto`).** Labels are never hard-coded. A user class is sent to YOLO11 only if its name equals one of
   the model's own class names, read from the loaded model at runtime (normalising case, separators and a plural
-  "s"). Every other class goes to YOLO-World, and both result sets are merged. I deliberately did not use fuzzy
-  matching (e.g. text-embedding similarity): it maps "van" to "truck" and then attaches the wrong label to correct
-  boxes, whereas YOLO-World handles "van" directly.
+  "s"). Every other class goes to YOLO-World. I deliberately did not use fuzzy matching (e.g. text-embedding
+  similarity): it maps "van" to "truck" and then attaches the wrong label to correct boxes, whereas YOLO-World
+  handles "van" directly.
+* **Arbitration in mixed projects.** A closed-set model cannot say "I don't know": YOLO11 has never seen a rhino and
+  labels it with its closest class ("elephant 97 %"). In projects that mix known and unknown names, YOLO-World
+  therefore receives *all* class names, and where its boxes overlap a YOLO11 box it decides the class: if it rates
+  the region higher as an unknown class, the YOLO11 box is dropped; otherwise overlapping duplicates are dropped.
+  YOLO11 boxes without an overlapping YOLO-World box are kept, since YOLO11 is the stronger detector on its own classes.
+  Measured in §5.1.
 
 ### 4.2 Find similar: visual prompts (YOLOE)
 
@@ -161,14 +167,15 @@ large datasets, and the recipe (`train_hparams`) changes three things for small 
 * **Learning rate.** Ultralytics chooses AdamW with lr ≈ 1.25·10⁻³ for small datasets. In our first runs on 50
   images, validation mAP was highest after 1–2 epochs and then collapsed to ≈ 0 while the training loss *rose*: the
   update steps destroyed the pretrained features. This happened with plain Ultralytics defaults too. A controlled
-  comparison (§5.3) found a fixed lr of 5·10⁻⁵ best: it keeps what the COCO model knows and learns the new classes.
+  comparison (§5.3) found a fixed lr of 5·10⁻⁵ best: it keeps most of what the COCO model knows and learns the new
+  classes.
 * **Enough, gentle updates.** One weight update per batch (no accumulation to 64 images), at least 300 updates in
   total and a warmup of at least 100 steps.
 * **Overfitting.** Below 50 labelled images the pretrained backbone (layers 0–9) is frozen and only neck and head
   are trained (fewer trainable weights).
 
 Ultralytics copies the classifier weights of class names that also exist in COCO, so a project with, e.g.,
-"elephant" starts from the pretrained detector for that class; the low learning rate is what preserves it.
+"elephant" starts from the pretrained detector for that class; the low learning rate largely preserves it.
 
 After fine-tuning, classes the fine-tuned model does not know (for example, added later) are still routed to the
 pretrained models, so no class is left without suggestions.
@@ -247,6 +254,24 @@ Latency on an RTX A6000 (`python -m eval.run_all --profile full`; all YOLO11 siz
   classes score lower than rare ones in this 500-image sample; with few rare-class objects these sub-scores are
   noisy.) For classes or domains that text describes poorly, the app has find similar (§5.4) and fine-tuning (§5.3).
 
+**Combining the two models in a mixed project** (`python -m eval.eval_routing`; African Wildlife test split, 227
+images; elephant and zebra are COCO classes, buffalo and rhino are not; YOLO11x and YOLO-World v2-x):
+
+| Routing | mAP50-95 | mAP50 | elephant | zebra | buffalo | rhino |
+|---|---|---|---|---|---|---|
+| hybrid (known → YOLO11, rest → YOLO-World) | 0.512 | 0.583 | 0.682 | **0.871** | 0.492 | 0.005 |
+| YOLO-World for every class | **0.528** | **0.601** | **0.754** | 0.848 | **0.511** | 0.000 |
+| **arbitrated (app)** | 0.524 | 0.595 | 0.717 | **0.871** | 0.507 | 0.000 |
+
+Per-class columns are AP50-95. Arbitration removed 20 contradicting YOLO11 boxes and 10 duplicate YOLO-World boxes
+and improves on plain hybrid routing (+0.011 mAP50-95), mainly through fewer false "elephants" (elephant AP 0.682 →
+0.717). On this dataset, YOLO-World alone is slightly better still (+0.005 overall; better on elephant, worse on zebra:
+0.848 vs 0.871). Arbitration is kept as the default because the main reason for routing known names to YOLO11 is
+measured on COCO, where YOLO11x is clearly stronger (0.538 vs 0.480 mAP50-95); a single mixed dataset with two known
+classes does not overturn that, but it shows the margin is small. The decisive observation is the last
+column: **no text-based routing finds rhinos** (AP ≈ 0), because neither model recognises "rhino" from its name.
+That is the gap find similar and fine-tuning close (§5.3: 0.44 after 10 labelled images, 0.85 after 100).
+
 ### 5.2 Segmentation quality and clicks (SAM vs manual polygons)
 
 Up to 1,000 COCO instances (area ≥ 32² px). The click simulation follows the standard interactive-segmentation
@@ -306,11 +331,13 @@ epoch is noisy, and a stable run makes that choice uncritical.
 and freezing rule on k = 10, 25, 50, 100 and all 1,052 train images, reported on the held-out **test** split.
 *Active learning* starts from the same 10 random images; after each round the model trained so far ranks the
 remaining images and the most uncertain are added. Both strategies train identically, so the only difference is
-which images were labelled.
+which images were labelled. Two caveats make these numbers optimistic for the app: the best epoch is selected on the
+dataset's 225-image validation split (in the app, on 20 % of the user's own images), and the learning rate was
+chosen on the validation split of the same dataset (recipe check). The test split is never used for either choice.
 
 | Setting | mAP50-95 (test) | mAP50 (test) |
 |---|---|---|
-| COCO detector (YOLO11x), zero-shot | 0.390 | 0.445 |
+| COCO detector (YOLO11x), zero-shot (can only output elephant and zebra) | 0.390 | 0.445 |
 | YOLO-World v2-x, zero-shot | 0.534 | 0.606 |
 | fine-tuned, 10 images | 0.677 | 0.790 |
 | fine-tuned, 25 images (random / active) | 0.765 / 0.761 | 0.897 / 0.879 |
@@ -324,7 +351,7 @@ Per class (AP50-95, random selection):
 |---|---|---|---|---|
 | 10 | 0.648 | 0.439 | 0.785 | 0.834 |
 | 25 | 0.788 | 0.738 | 0.715 | 0.818 |
-| 50 | 0.787 | 0.798 | 0.764 | 0.830 |
+| 50 | 0.787 | 0.797 | 0.764 | 0.830 |
 | 100 | 0.744 | 0.853 | 0.820 | 0.849 |
 | 1,052 | 0.860 | 0.891 | 0.840 | 0.837 |
 
@@ -334,15 +361,16 @@ Per class (AP50-95, random selection):
 
 * **Ten labelled images already beat both zero-shot models** (0.677 vs 0.534 for YOLO-World and 0.390 for the COCO
   detector). With 100 images the fine-tuned model reaches 0.816, **95 % of what all 1,052 images give** (0.857), at
-  under a tenth of the labelling. In the app, this is the point where the user mostly verifies instead of drawing.
-* **New classes are learned, known ones are kept.** Rhino, which COCO does not contain, rises from 0.44 to 0.85 between
-  10 and 100 images. Zebra, which COCO contains, starts high and stays high (0.83 → 0.85). This is what the low
-  learning rate preserves; with Ultralytics' automatic rate the known classes were lost too (recipe check above).
+  under a tenth of the labelling.
+* **New classes are learned; known classes are mostly kept.** Rhino, which COCO does not contain, rises from 0.44 to
+  0.85 AP50-95 between 10 and 100 images (zero-shot: 0.000). Elephant improves over the zero-shot detector (0.688 →
+  0.785 after 10 images). Zebra loses a little: 0.871 zero-shot, 0.834 after 10 images, 0.849 after 100. With
+  Ultralytics' automatic learning rate, the known classes were lost entirely (recipe check above); the low rate keeps
+  them close to the pretrained level.
 * **Active learning gives no measurable gain here.** Differences to random selection are below 0.01 mAP50-95 at every
-  k (−0.004, +0.006, +0.008), within the noise of a single seed. A plausible reason is that this dataset is small and
-  balanced (four visually distinct classes, evenly represented), so random images are already informative. Active
-  learning is kept as an option (uncertainty sampling is a standard technique, Settles, 2009, and costs the user
-  nothing), but this evaluation does not show a benefit and the report does not claim one.
+  k (−0.004, +0.005, +0.007), within the noise of a single seed and a single dataset, which cannot separate a small
+  effect from noise. Active learning is kept as an option (uncertainty sampling is a standard technique, Settles,
+  2009, and costs the user nothing), but this evaluation does not show a benefit and the report does not claim one.
 * Individual per-class values are noisy (buffalo dips from 0.79 to 0.74 between 50 and 100 images); the overall trend is
   what one run can support.
 
@@ -457,6 +485,10 @@ yellow): `eval/results/detection/*/failures/`, `eval/results/similar/*/failures/
   general result. The simulation complements it with assumption-free action counts.
 * **Evaluation data** for the other domains comes from small public sets (35–227 test images), so per-dataset
   numbers have wide uncertainty. The variation across random example draws is reported.
+* **Fine-tuning, active learning and routing are evaluated on one dataset** (African Wildlife) with one seed. The
+  learning rate was chosen on that dataset's validation split, and checkpoints were selected on a larger validation
+  set than a user would have, so the curve is an optimistic estimate for a new project. Rhinos are not found by any
+  text-based method; on such classes the app relies on find similar and fine-tuning.
 
 ## 7. References
 
