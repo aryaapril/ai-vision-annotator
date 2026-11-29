@@ -51,15 +51,17 @@ project is to build the pipeline myself. Each idea is re-implemented here and, w
 |---|---|---|
 | Projects with user-defined classes; upload of images or a `.zip` (EXIF orientation applied) | Any domain and label set; labels appear exactly where the image is displayed | 3 |
 | Canvas editor: boxes, polygons, vertex editing, zoom/pan, undo/redo, autosave, keyboard shortcuts for every action | Manual correction must be fast, because the AI is never perfect | 3 |
-| **Auto-label** (`D`): closed-set YOLO11 for classes it knows, YOLO-World for any other class name | Most objects are proposed before the user touches the image; the user only reviews | 4.1, 5.1 |
+| **Auto-label** (`D`): closed-set YOLO11 for classes it knows, YOLO-World for any other class name; where they overlap, YOLO-World (which saw every class name) decides the class | Most objects are proposed before the user touches the image; the user only reviews | 4.1, 5.1 |
+| **"Also in this image" hints**: objects YOLO11 recognises that are not project classes are offered as one-click chips (adds the class and re-labels) | An image never stays silently empty; the label set grows with what is actually in the data | 4.1 |
 | **Find similar** (`G`): one example box → all similar objects, learnt from all verified boxes of the project | Classes that can't be named in words (medical findings, signatures, defects) still get suggestions | 4.2, 5.4 |
 | **Smart segment** (`S`, SAM): a click or a box becomes a polygon; *Boxes → masks* converts all boxes | Polygons cost a few clicks instead of dozens of vertices | 4.3, 5.2 |
 | **Review workflow**: suggestions are *pending* (dashed, with confidence); `Tab` jumps through them (most confident first), `A` accepts, `Del` rejects, `1`–`9` relabels; confidence slider | Review is fast, and no model error enters the dataset unseen | 3 |
-| **In-app fine-tuning** of YOLO11 on the images marked *done*, with an automatic few-shot rule | After a few dozen images the suggestions are specific to the user's data | 4.4, 5.3 |
-| **Active learning**: label the images the current model is least sure about first | Each labelled image improves the model as much as possible | 4.5, 5.3 |
+| **In-app fine-tuning** of YOLO11 on the images marked *done*, with a training recipe made for small datasets | From about ten labelled images the suggestions are specific to the user's data and beat the zero-shot models | 4.4, 5.3 |
+| **Active learning**: offer the images the current model is least sure about first | Aims to make each labelled image count; on our test dataset it was no better than random order (§5.3), so it is optional | 4.5, 5.3 |
 | **Export** COCO JSON, YOLO detect, YOLO segment, Pascal VOC (zip with images); unreviewed suggestions excluded by default | Output plugs directly into common training frameworks | 3 |
 | **Insights: model check**: the AI re-labels the user's verified images and is scored (AP50, precision, recall, F1, time saved), with a verdict, the best slider value and the hardest images | The user learns whether to trust the AI on *their* data, and what to do if it is weak | 4.6 |
 | **Insights: dataset health**: class balance, box sizes, objects per image, AI vs. hand-drawn labels, warnings before export | Problems (rare classes, unreviewed suggestions, degenerate boxes) are found before training, not after | 4.6 |
+| **Guided tour** of the editor (first visit, and from the help) and a **"Teaching the AI" progress panel** (done images, when fine-tuning unlocks) | A new user understands the AI workflow in half a minute, and sees how verifying images improves the assistance | 3 |
 | **Light and dark theme**, keyboard-first editor, corner-bracket visual language taken from bounding boxes | Long labelling sessions stay comfortable; the tool looks and feels like one product | 3 |
 | **Effort logging** per image visit (active time, clicks, keys, created/edited/deleted, AI accepted/rejected) with a *Manual / AI-assisted* switch | The saving can be measured on real work, not only claimed | 5.5 |
 
@@ -82,15 +84,15 @@ project is to build the pipeline myself. Each idea is re-implemented here and, w
 ```
 
 * **One process, one command.** `docker compose up` builds an image with PyTorch, all dependencies and the model
-  weights, and starts the app on port 8000. It works offline after the build, with no accounts or API keys. A GPU
-  override file switches to CUDA and to larger models.
+  weights, and starts the app on port 8000, with no accounts or API keys. A GPU override file switches to CUDA and
+  to larger models.
 * **Models are part of the application, not scripts.** A registry loads each model on first use (or at start-up),
   keeps it in memory and serialises access with one lock per model. Endpoints such as
   `POST /api/images/{id}/ai/detect`, `/ai/similar`, `/ai/segment` and `/ai/boxes-to-masks` call the models
   directly. Long jobs (fine-tuning, active-learning ranking) run in background threads with progress polling.
 * **Latency is designed for interaction.** SAM's image encoder (the expensive part) runs once when an image is
   opened and is cached, so every click only runs the light mask decoder. YOLO-World re-encodes its text prompts only
-  when the class list changes. Find similar caches the embedding of every reference image.
+  when the class list changes, with the CLIP text encoder loaded once and kept in memory. Find similar caches the embedding of every reference image.
 * **Data model.** Every annotation stores its `source` (manual, detector, open_vocab, visual_prompt, segmenter,
   finetuned), its score and a `status` (`pending` or `accepted`). Exports and all training/example data use only
   accepted annotations.
@@ -121,6 +123,11 @@ project. No annotation tool is forked or wrapped, and no model is called through
   the region higher as an unknown class, the YOLO11 box is dropped; otherwise overlapping duplicates are dropped.
   YOLO11 boxes without an overlapping YOLO-World box are kept, since YOLO11 is the stronger detector on its own classes.
   Measured in §5.1.
+* **"Also in this image".** YOLO11 runs over all 80 of its classes (Ultralytics assigns each box its best class
+  before any class filter, so the project-class candidates are the same as in a filtered run; only the cap of 300
+  boxes per image is shared); confident detections (≥ 0.5) of classes the project does not have are
+  returned as hints. One click adds the class and re-labels, so a user who forgot a class is told instead of seeing
+  an empty image.
 
 ### 4.2 Find similar: visual prompts (YOLOE)
 
@@ -474,7 +481,8 @@ yellow): `eval/results/detection/*/failures/`, `eval/results/similar/*/failures/
 ## 6. Limitations
 
 * **Single user.** There are no accounts or concurrent editing. SQLite and one process suit one annotator, not a
-  labelling team.
+  labelling team. The app is meant to run locally; for remote use an optional access key (`ACCESS_KEY`) protects
+  every request, but it is a shared secret, not user management.
 * **Find similar needs one labelled example per class** and compares appearance only. It confuses classes that look
   alike, and a single atypical example gives a narrow prototype.
 * **Open-vocabulary detection depends on the class name.** It is weak for rare names and useless outside the
@@ -515,4 +523,4 @@ yellow): `eval/results/detection/*/failures/`, `eval/results/similar/*/failures/
   https://docs.ultralytics.com/datasets/detect/
 
 **Libraries**: Ultralytics, PyTorch, FastAPI, Uvicorn, SQLAlchemy, Pydantic, OpenCV, NumPy, Pillow, pycocotools,
-matplotlib, pandas, pytest.
+matplotlib, pandas, pytest, httpx, python-docx (builds this report from Markdown).

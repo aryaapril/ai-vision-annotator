@@ -135,8 +135,9 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
 
     def closed_set(det, lmap: dict[str, int]) -> tuple[list, float]:
         """One YOLO11 pass over all 80 classes: project classes become suggestions, confident other
-        objects are only counted for the editor's "also seen" hint (class-aware NMS, so the
-        project-class detections are the same as with a class filter)."""
+        objects are only counted for the editor's "also seen" hint. Ultralytics assigns each box its best
+        class before any class filter, so the project-class candidates equal those of a filtered run (only
+        the max_det=300 cap per image is shared)."""
         dets, ms = det.predict(path, conf=req.conf, iou=req.iou)
         for d in dets:
             if d.label not in lmap and d.score >= ALSO_SEEN_CONF:

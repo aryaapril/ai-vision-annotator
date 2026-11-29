@@ -513,6 +513,13 @@ async function refreshAiStatus() {
 }
 
 $("#help-btn").onclick = () => $("#help-dialog").showModal();
+$("#help-dialog").addEventListener("close", () => {
+  const wanted = $("#help-dialog").returnValue === "tour";
+  $("#help-dialog").returnValue = ""; // closing with Esc later must not replay the tour
+  if (!wanted) return;
+  if (location.hash.startsWith("#/annotate/")) window.dispatchEvent(new Event("editor-tour"));
+  else toast("Open an image in the editor to see the tour", "info");
+});
 $("#theme-btn").onclick = () => {
   const t = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = t;

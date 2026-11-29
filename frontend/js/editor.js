@@ -5,6 +5,7 @@ import { api } from "./api.js";
 import { AnnotCanvas, polygonBBox } from "./canvas.js";
 import { Tracker } from "./tracker.js";
 import { $, esc, toast, setCrumbs, debounce } from "./ui.js";
+import { EDITOR_TOUR, startTour, tourSeen } from "./tour.js";
 
 const ICONS = {
   select: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 8-6 2-3 6z"/></svg>',
@@ -101,6 +102,7 @@ export async function renderEditor(root, pid, iid, nav) {
         </div>
         <div class="ai-info" id="ai-info"></div>
         <div class="also-seen hidden" id="also-seen"></div>
+        <div class="learn" id="learn"></div>
       </section>
 
       <section class="panel">
@@ -547,7 +549,26 @@ export async function renderEditor(root, pid, iid, nav) {
     st.className = `chip ${image.status === "done" ? "ok" : image.status === "in_progress" ? "warn" : ""}`;
     $("#prev", root).disabled = index === 0;
     $("#next", root).disabled = index === images.length - 1;
+    renderLearn();
     setCrumbs([{ href: `#/project/${pid}`, text: project.name }, { text: image.original_name }]);
+  }
+
+  // Human-in-the-loop progress: done images teach Find similar now and unlock fine-tuning at 8
+  // (MIN_IMAGES in app/services/finetune.py).
+  function renderLearn() {
+    const FT_MIN = 8;
+    const done = images.filter((im) => im.status === "done").length;
+    const el = $("#learn", root);
+    if (project.detector_weights) {
+      el.innerHTML = `<b>Your fine-tuned model is active.</b> ${done} done images · retrain on the <a href="#/project/${pid}">project page</a> to include your newest labels.`;
+      return;
+    }
+    const pct = Math.min(100, Math.round((100 * done) / FT_MIN));
+    el.innerHTML = `<div class="learn-head"><span>Teaching the AI</span><span class="mono">${Math.min(done, FT_MIN)} / ${FT_MIN}</span></div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="muted">${done >= FT_MIN
+        ? `Ready: <a href="#/project/${pid}">fine-tune your own model</a> on the project page.`
+        : `Done images already guide Find similar; at ${FT_MIN} you can fine-tune your own model.`}</div>`;
   }
 
   function renderMode() {
@@ -660,6 +681,12 @@ export async function renderEditor(root, pid, iid, nav) {
       canvas.setClasses(classes);
       renderClasses();
       input.value = "";
+      // A new class changes what the AI looks for: re-label so it can be suggested right away
+      // (replaces only unreviewed suggestions; accepted objects stay).
+      if (isAssisted()) {
+        toast(`Class "${c.name}" added: re-labelling this image`, "info");
+        runDetect();
+      }
     } catch (err) { toast(err.message, "error"); }
   });
 
@@ -760,9 +787,14 @@ export async function renderEditor(root, pid, iid, nav) {
   renderMode();
   setTool("select");
   await loadImage(index);
+  // Guided tour: automatically on the first visit, again from the help dialog ("editor-tour" event).
+  const onTour = () => startTour(EDITOR_TOUR, root);
+  window.addEventListener("editor-tour", onTour);
+  if (!tourSeen()) setTimeout(onTour, 400);
 
   return async function cleanup() {
     destroyed = true;
+    window.removeEventListener("editor-tour", onTour);
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("beforeunload", onUnload);

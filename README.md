@@ -81,9 +81,9 @@ Everything is in [`eval/results/summary.md`](eval/results/summary.md).
 docker compose up --build
 ```
 
-Open http://localhost:8000. The first build downloads PyTorch (CPU) and all model weights into the image, which
-takes about 5–10 minutes. After that the app starts in seconds and runs offline. Projects, images and annotations
-persist in the Docker volume `annotator-data`.
+Open http://localhost:8000. The first build downloads PyTorch (CPU), the dependencies and the model weights into
+the image, so it needs an internet connection and takes a while; later starts reuse the image. Projects, images and
+annotations persist in the Docker volume `annotator-data`. Stop with `Ctrl+C` (or `docker compose down`).
 
 **With an NVIDIA GPU** (requires the NVIDIA Container Toolkit; uses the larger models):
 
@@ -99,11 +99,24 @@ pip install torch==2.15.0 torchvision==0.29.2            # CUDA build from PyPI
 pip install -r requirements.txt
 pip uninstall -y opencv-python && pip install opencv-python-headless==5.1.0.95   # servers without a display
 python scripts/download_weights.py --set gpu
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+python -m pytest -q                                      # expect: all passed
 ```
 
-Open it through JupyterLab's proxy: `https://compute.data-lab.site/user/<your-user>/proxy/8000/` (the trailing
-slash matters).
+The Data Lab has no Jupyter port proxy, so the browser cannot reach port 8000 directly. To use the UI on the GPU,
+start the app with an access key and expose it through a Cloudflare quick tunnel (two terminals):
+
+```bash
+# terminal 1: the app, reachable only with the key
+export ACCESS_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(16))"); echo "key: $ACCESS_KEY"
+PRELOAD_MODELS=1 uvicorn app.main:app --host 127.0.0.1 --port 8000
+# terminal 2: the tunnel (prints https://<random>.trycloudflare.com)
+curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o ~/vault/cloudflared && chmod +x ~/vault/cloudflared
+~/vault/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000
+```
+
+Open `https://<random>.trycloudflare.com/?key=<key>` once; the browser keeps the key. The link is public while the
+tunnel runs (everyone else gets "Access denied"); stop both terminals when done. Evaluation runs need no UI:
+see [eval/README.md](eval/README.md).
 
 **Without Docker (any machine):**
 
@@ -132,22 +145,27 @@ through a tunnel).
    with their confidence.
 4. **Review:** `Tab` jumps to the next suggestion, `A` accepts, `Del` rejects, `1`–`9` change the class, and
    dragging the handles corrects a box. The confidence slider hides uncertain suggestions.
-5. **Find similar:** draw (or select) one box of a class and press `G`. Every object that looks like it is
-   suggested, using your boxes on this image *and* the verified boxes of your other labelled images of that class.
-   This works when the class name means nothing to a text model.
-6. **Segment:** `S` opens the smart tool. Click an object (right-click excludes an area), then press `Enter`. `M`
+5. **Find similar:** accept (`A`) or draw (`B`) one box of a class, select it and press `G`. Every object that
+   looks like it is suggested, using your accepted boxes on this image *and* on your other labelled images of that
+   class. This works when the class name means nothing to a text model. Only accepted boxes are used as examples.
+6. **"Also in this image":** objects the detector recognises that are not your classes appear as chips under the
+   AI panel; one click adds the class and re-labels. Typing a new class re-labels the image too.
+7. **Segment:** `S` opens the smart tool. Click an object (right-click excludes an area), then press `Enter`. `M`
    converts a selected box into a mask.
-7. `Ctrl+Enter` marks the image done and opens the next one. Everything autosaves, and `Ctrl+Z` undoes.
-8. **Fine-tune** (optional): with 8 or more images marked done, *Start fine-tuning* on the project page trains
+8. `Ctrl+Enter` marks the image done and opens the next one. Everything autosaves, and `Ctrl+Z` undoes.
+9. **Fine-tune** (optional): with 8 or more images marked done (the editor's *Teaching the AI* panel counts them), *Start fine-tuning* on the project page trains
    YOLO11 on your labels. The project then uses that model automatically. Classes added after the fine-tuning
    still get suggestions from the pretrained models.
-9. **Active learning** (optional): under *Labelling order*, choose *Most informative first* and press *Rank images
+10. **Active learning** (optional): under *Labelling order*, choose *Most informative first* and press *Rank images
    now*. The images the model is least sure about are then offered first, and they are re-ranked after every
    fine-tuning.
-10. **Insights** (project page → *Insights*): *Run check* scores the AI on your verified images and tells you
+11. **Insights** (project page → *Insights*): *Run check* scores the AI on your verified images and tells you
     whether to trust it, which classes are weak and where to set the confidence slider. *Dataset health* lists
     what to fix before exporting.
-11. **Export** COCO / YOLO / YOLO-seg / VOC as a zip with the images.
+12. **Export** COCO / YOLO / YOLO-seg / VOC as a zip with the images.
+
+The first time the editor opens, a short guided tour explains these steps (again any time: `?` → *Show the editor
+tour*).
 
 | Editor tool | Key | Purpose |
 |---|---|---|
