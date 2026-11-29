@@ -16,7 +16,7 @@ const ICONS = {
   redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg>',
 };
 
-const SRC_LABEL = { manual: "manual", detector: "YOLO", open_vocab: "YOLO-W", segmenter: "SAM", finetuned: "FT" };
+const SRC_LABEL = { manual: "manual", detector: "YOLO", open_vocab: "YOLO-W", segmenter: "SAM", finetuned: "FT", visual_prompt: "YOLOE" };
 const PREFS_KEY = "editorPrefs";
 
 // Default confidence threshold 0.15 = the effort-optimal value found by
@@ -76,10 +76,11 @@ export async function renderEditor(root, pid, iid, nav) {
       <section class="panel" id="ai-panel">
         <h3>AI assist</h3>
         <button class="btn primary block" id="detect">Auto-label image <span class="kbd-hint">D</span></button>
+        <button class="btn block" id="similar" style="margin-top:6px" title="Draw or select one box, then find every object that looks like it, here and learnt from your other labelled images. Works for classes that can't be named in text.">Find similar <span class="kbd-hint">G</span></button>
         <div class="row" style="margin-top:8px">
           <select id="engine" title="Which model proposes boxes">
             <option value="auto">Engine: auto</option>
-            <option value="detector">YOLO11 (COCO classes)</option>
+            <option value="detector">YOLO11 (its own 80 classes)</option>
             <option value="open_vocab">YOLO-World (any class name)</option>
             <option value="finetuned">Fine-tuned on this project</option>
           </select>
@@ -288,23 +289,57 @@ export async function renderEditor(root, pid, iid, nav) {
       pushUndo();
       // Re-running replaces earlier unreviewed suggestions; skip ones that duplicate accepted objects.
       anns = anns.filter((a) => a.status !== "pending");
-      const accepted = anns.slice();
-      let added = 0;
-      for (const s of r.suggestions) {
-        const dup = accepted.some((a) => (a.class_id === s.class_id) && iou(a.bbox, s.bbox) > 0.7);
-        if (dup) continue;
-        const kind = s.polygon && s.polygon.length ? "polygon" : "bbox";
-        anns.push({ uid: uidSeq++, class_id: s.class_id, label: s.label, kind, bbox: s.bbox, polygon: s.polygon || [], score: s.score, source: s.source, status: "pending" });
-        added++;
-      }
-      canvas.setAnnotations(anns);
-      tracker.count("ai_suggested", anns.filter((a) => a.status === "pending" && canvas.isVisible(a)).length);
+      const added = mergeSuggestions(r.suggestions);
       const unm = r.unmapped_labels.length ? ` · ignored: ${r.unmapped_labels.slice(0, 4).join(", ")}` : "";
       $("#ai-info", root).textContent = `${r.engine} · ${r.model} · ${r.device} · ${r.inference_ms} ms · ${added} suggestions${unm}`;
       if (!classes.length && added) toast("No classes yet: accepting a suggestion creates its class automatically", "info");
-      markDirty();
     } catch (e) {
       toast(`Auto-label failed: ${e.message}`, "error");
+    } finally {
+      busy(null);
+    }
+  }
+
+  // Add suggestions as pending objects, skipping any that duplicate an existing object of the same class.
+  function mergeSuggestions(suggestions) {
+    const before = anns.filter((a) => a.status === "pending" && canvas.isVisible(a)).length;
+    const existing = anns.slice();
+    let added = 0;
+    for (const s of suggestions) {
+      if (existing.some((a) => a.class_id === s.class_id && iou(a.bbox, s.bbox) > 0.7)) continue;
+      const kind = s.polygon && s.polygon.length ? "polygon" : "bbox";
+      anns.push({ uid: uidSeq++, class_id: s.class_id, label: s.label, kind, bbox: s.bbox, polygon: s.polygon || [], score: s.score, source: s.source, status: "pending" });
+      added++;
+    }
+    canvas.setAnnotations(anns);
+    const after = anns.filter((a) => a.status === "pending" && canvas.isVisible(a)).length;
+    tracker.count("ai_suggested", Math.max(0, after - before));
+    markDirty();
+    return added;
+  }
+
+  // Find similar: the user's own boxes are the prompt (YOLOE visual prompts), so it works for classes
+  // that text can't describe. Uses the selected box's class, else every class that has an example.
+  async function runSimilar() {
+    if (!isAssisted() || !image) return;
+    const imgId = image.id;
+    const sel = anns.find((x) => x.uid === canvas.selected && x.status !== "pending" && x.class_id != null);
+    const examples = anns.filter((a) => a.status !== "pending" && a.class_id != null).map((a) => ({ class_id: a.class_id, bbox: a.bbox }));
+    const body = { examples, conf: 0.05, with_masks: prefs.withMasks };
+    if (sel) body.class_ids = [sel.class_id];
+    busy("Finding similar objects…");
+    try {
+      const r = await api.similar(imgId, body);
+      if (image?.id !== imgId) return;
+      pushUndo();
+      // Replace earlier find-similar suggestions of the same classes; keep other pending suggestions.
+      const target = new Set(r.suggestions.map((s) => s.class_id).concat(body.class_ids || []));
+      anns = anns.filter((a) => !(a.status === "pending" && a.source === "visual_prompt" && (!body.class_ids || target.has(a.class_id))));
+      const added = mergeSuggestions(r.suggestions);
+      const refs = r.reference_images ? ` · learnt from ${r.reference_images} other image${r.reference_images > 1 ? "s" : ""}` : "";
+      $("#ai-info", root).textContent = `find similar · ${r.model} · ${r.device} · ${r.inference_ms} ms · ${added} suggestions${refs}`;
+    } catch (e) {
+      toast(e.status === 409 ? "Draw or select one box of the class first, then press G." : `Find similar failed: ${e.message}`, e.status === 409 ? "info" : "error");
     } finally {
       busy(null);
     }
@@ -528,6 +563,7 @@ export async function renderEditor(root, pid, iid, nav) {
   $("#next", root).onclick = () => go(1);
   $("#done", root).onclick = doneAndNext;
   $("#detect", root).onclick = () => runDetect();
+  $("#similar", root).onclick = () => runSimilar();
   $("#accept-all", root).onclick = acceptAll;
   $("#reject-all", root).onclick = rejectAll;
   $("#seg-all", root).onclick = () => boxToMask(canvas.visibleAnns().filter((a) => a.kind === "bbox"));
@@ -640,6 +676,7 @@ export async function renderEditor(root, pid, iid, nav) {
       case "s": case "S": if (isAssisted()) setTool("smart"); break;
       case "f": case "F": canvas.fit(); break;
       case "d": case "D": runDetect(); break;
+      case "g": case "G": runSimilar(); break;
       case "a":
         { const a = anns.find((x) => x.uid === canvas.selected);
           if (a && a.status === "pending") { pushUndo(); await acceptAnn(a); markDirty(); cycleSelection(1); } }
@@ -668,7 +705,7 @@ export async function renderEditor(root, pid, iid, nav) {
   const timerInt = setInterval(() => { $("#timer", root).textContent = `⏱ ${tracker.activeSeconds.toFixed(1)} s`; }, 250);
   const onUnload = () => {
     const out = tracker.stop(anns.filter((a) => a.status === "accepted").length);
-    if (out) navigator.sendBeacon?.(`/api/images/${out.imageId}/sessions`, new Blob([JSON.stringify(out.payload)], { type: "application/json" }));
+    if (out) navigator.sendBeacon?.(`api/images/${out.imageId}/sessions`, new Blob([JSON.stringify(out.payload)], { type: "application/json" }));
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKeyUp);

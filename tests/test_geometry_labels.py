@@ -1,6 +1,6 @@
 import numpy as np
 
-from app.ai.labels import build_label_map, to_coco
+from app.ai.labels import build_label_map, in_vocab
 from app.ai.segmenter import pick_mask
 from app.geometry import (
     box_iou_matrix,
@@ -44,11 +44,10 @@ def test_mask_to_polygons_drops_specks_and_sorts():
 
 
 def test_label_mapping():
-    assert to_coco("People") == "person"
-    assert to_coco("cars") == "car"
-    assert to_coco("TV monitor") is None or to_coco("tvmonitor") == "tv"
-    assert to_coco("helmet") is None
-    m = build_label_map(["person", "car", "dog"], {1: "Pedestrian", 2: "cars", 3: "helmet"})
+    vocab = ["person", "car", "traffic light", "dog"]  # stands in for a model's own names
+    assert in_vocab("Persons", vocab) and in_vocab("cars", vocab) and in_vocab("Traffic_Light", vocab)
+    assert not in_vocab("helmet", vocab) and not in_vocab("van", vocab)  # -> open-vocabulary detector
+    m = build_label_map(vocab, {1: "Person", 2: "cars", 3: "helmet", 4: "van"})
     assert m == {"person": 1, "car": 2}
 
 

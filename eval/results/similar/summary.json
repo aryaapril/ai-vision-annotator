@@ -1,0 +1,1244 @@
+[
+  {
+    "dataset": "wildlife",
+    "domain": "animals",
+    "split": "test",
+    "n_images": 227,
+    "n_objects": 375,
+    "classes": [
+      "buffalo",
+      "elephant",
+      "rhino",
+      "zebra"
+    ],
+    "text_prompt": {
+      "mAP50-95": 0.46753149257292537,
+      "mAP50": 0.5404631705048987,
+      "latency": {
+        "mean_ms": 139.27829159996514,
+        "p50_ms": 132.3510999791324,
+        "p95_ms": 198.1749251135625
+      }
+    },
+    "find_similar": {
+      "1": {
+        "mAP50": {
+          "mean": 0.5308129493220214,
+          "std": 0.046680635034218355
+        },
+        "mAP50-95": {
+          "mean": 0.42881226299520087,
+          "std": 0.03484700445288857
+        }
+      },
+      "5": {
+        "mAP50": {
+          "mean": 0.6345891286975567,
+          "std": 0.023575888989609006
+        },
+        "mAP50-95": {
+          "mean": 0.5113512599443966,
+          "std": 0.02170071844189394
+        }
+      },
+      "10": {
+        "mAP50": {
+          "mean": 0.6706779147692433,
+          "std": 0.02724171462297564
+        },
+        "mAP50-95": {
+          "mean": 0.5430934851087614,
+          "std": 0.02124263788918733
+        }
+      }
+    },
+    "runs": [
+      {
+        "k": 1,
+        "seed": 0,
+        "n_reference_images": 4,
+        "reference_images": [
+          "1 (348).jpg",
+          "2 (369).jpg",
+          "3 (125).jpg",
+          "4 (264).jpg"
+        ],
+        "mAP50-95": 0.39522486733318657,
+        "mAP50": 0.4822293006584799,
+        "per_class": {
+          "buffalo": 0.3046,
+          "elephant": 0.0544,
+          "rhino": 0.6058,
+          "zebra": 0.964
+        },
+        "latency": {
+          "mean_ms": 179.39800398725095,
+          "p50_ms": 163.19469991140068,
+          "p95_ms": 296.3500500191003
+        }
+      },
+      {
+        "k": 1,
+        "seed": 1,
+        "n_reference_images": 4,
+        "reference_images": [
+          "1 (189).jpg",
+          "2 (145).jpg",
+          "3 (270).jpg",
+          "4 (167).jpg"
+        ],
+        "mAP50-95": 0.47683712664645767,
+        "mAP50": 0.5938132267706504,
+        "per_class": {
+          "buffalo": 0.2008,
+          "elephant": 0.8165,
+          "rhino": 0.4396,
+          "zebra": 0.9184
+        },
+        "latency": {
+          "mean_ms": 204.62316638106003,
+          "p50_ms": 178.63950005266815,
+          "p95_ms": 342.7468501031399
+        }
+      },
+      {
+        "k": 1,
+        "seed": 2,
+        "n_reference_images": 4,
+        "reference_images": [
+          "1 (134).jpg",
+          "2 (162).jpg",
+          "3 (153).jpg",
+          "4 (339).jpg"
+        ],
+        "mAP50-95": 0.4143747950059583,
+        "mAP50": 0.516396320536934,
+        "per_class": {
+          "buffalo": 0.4477,
+          "elephant": 0.6427,
+          "rhino": 0.052,
+          "zebra": 0.9231
+        },
+        "latency": {
+          "mean_ms": 207.6238066398959,
+          "p50_ms": 179.5134999556467,
+          "p95_ms": 386.0358998645097
+        }
+      },
+      {
+        "k": 5,
+        "seed": 0,
+        "n_reference_images": 20,
+        "reference_images": [
+          "1 (123).jpg",
+          "1 (275).jpg",
+          "1 (348).jpg",
+          "1 (370).jpg",
+          "1 (96).jpg",
+          "2 (293).jpg",
+          "2 (322).jpg",
+          "2 (36).jpg",
+          "2 (64).jpg",
+          "2 (69).jpg",
+          "3 (161).jpg",
+          "3 (191).jpg",
+          "3 (246).jpg",
+          "3 (288).jpg",
+          "3 (92).jpg",
+          "4 (13).jpg",
+          "4 (149).jpg",
+          "4 (187).jpg",
+          "4 (259).jpg",
+          "4 (303).jpg"
+        ],
+        "mAP50-95": 0.5188583180755435,
+        "mAP50": 0.6409874886934479,
+        "per_class": {
+          "buffalo": 0.5257,
+          "elephant": 0.7319,
+          "rhino": 0.3384,
+          "zebra": 0.9679
+        },
+        "latency": {
+          "mean_ms": 237.85769115449384,
+          "p50_ms": 203.8935999153182,
+          "p95_ms": 411.49782517459244
+        }
+      },
+      {
+        "k": 5,
+        "seed": 1,
+        "n_reference_images": 20,
+        "reference_images": [
+          "1 (140).jpg",
+          "1 (180).jpg",
+          "1 (189).jpg",
+          "1 (273).jpg",
+          "1 (87).jpg",
+          "2 (164).jpg",
+          "2 (235).jpg",
+          "2 (342).jpg",
+          "2 (47).jpg",
+          "2 (6).jpg",
+          "3 (10).jpg",
+          "3 (116).jpg",
+          "3 (352).jpg",
+          "3 (4).jpg",
+          "3 (81).jpg",
+          "4 (150).jpg",
+          "4 (245).jpg",
+          "4 (269).jpg",
+          "4 (309).jpg",
+          "4 (56).jpg"
+        ],
+        "mAP50-95": 0.5333681563701342,
+        "mAP50": 0.6597277248032115,
+        "per_class": {
+          "buffalo": 0.6282,
+          "elephant": 0.7905,
+          "rhino": 0.2533,
+          "zebra": 0.9669
+        },
+        "latency": {
+          "mean_ms": 187.81988141827483,
+          "p50_ms": 179.09465008415282,
+          "p95_ms": 255.73600007919595
+        }
+      },
+      {
+        "k": 5,
+        "seed": 2,
+        "n_reference_images": 20,
+        "reference_images": [
+          "1 (134).jpg",
+          "1 (155).jpg",
+          "1 (158).jpg",
+          "1 (217).jpg",
+          "1 (335).jpg",
+          "2 (127).jpg",
+          "2 (202).jpg",
+          "2 (236).jpg",
+          "2 (259).jpg",
+          "2 (295).jpg",
+          "3 (342).jpg",
+          "3 (355).jpg",
+          "3 (39).jpg",
+          "3 (45).jpg",
+          "3 (95).jpg",
+          "4 (103).jpg",
+          "4 (109).jpg",
+          "4 (27).jpg",
+          "4 (342).jpg",
+          "4 (92).jpg"
+        ],
+        "mAP50-95": 0.48182730538751195,
+        "mAP50": 0.6030521725960107,
+        "per_class": {
+          "buffalo": 0.3298,
+          "elephant": 0.7441,
+          "rhino": 0.3711,
+          "zebra": 0.9672
+        },
+        "latency": {
+          "mean_ms": 193.449753532351,
+          "p50_ms": 192.62455007992685,
+          "p95_ms": 241.2904750672169
+        }
+      },
+      {
+        "k": 10,
+        "seed": 0,
+        "n_reference_images": 40,
+        "reference_images": [
+          "1 (123).jpg",
+          "1 (273).jpg",
+          "1 (275).jpg",
+          "1 (304).jpg",
+          "1 (333).jpg",
+          "1 (348).jpg",
+          "1 (36).jpg",
+          "1 (370).jpg",
+          "1 (77).jpg",
+          "1 (81).jpg",
+          "1 (96).jpg",
+          "2 (15).jpg",
+          "2 (164).jpg",
+          "2 (166).jpg",
+          "2 (192).jpg",
+          "2 (196).jpg",
+          "2 (239).jpg",
+          "2 (259).jpg",
+          "2 (278).jpg",
+          "2 (296).jpg",
+          "2 (344).jpg",
+          "2 (82).jpg",
+          "3 (167).jpg",
+          "3 (239).jpg",
+          "3 (276).jpg",
+          "3 (305).jpg",
+          "3 (312).jpg",
+          "3 (330).jpg",
+          "3 (40).jpg",
+          "3 (44).jpg",
+          "3 (69).jpg",
+          "3 (72).jpg",
+          "4 (124).jpg",
+          "4 (125).jpg",
+          "4 (145).jpg",
+          "4 (253).jpg",
+          "4 (316).jpg",
+          "4 (321).jpg",
+          "4 (364).jpg",
+          "4 (84).jpg"
+        ],
+        "mAP50-95": 0.5249728891971142,
+        "mAP50": 0.6470425981615526,
+        "per_class": {
+          "buffalo": 0.4837,
+          "elephant": 0.7287,
+          "rhino": 0.4064,
+          "zebra": 0.9693
+        },
+        "latency": {
+          "mean_ms": 199.89984955090569,
+          "p50_ms": 200.01210004556924,
+          "p95_ms": 251.17930013220757
+        }
+      },
+      {
+        "k": 10,
+        "seed": 1,
+        "n_reference_images": 40,
+        "reference_images": [
+          "1 (140).jpg",
+          "1 (160).jpg",
+          "1 (180).jpg",
+          "1 (189).jpg",
+          "1 (245).jpg",
+          "1 (273).jpg",
+          "1 (345).jpg",
+          "1 (57).jpg",
+          "1 (70).jpg",
+          "1 (87).jpg",
+          "2 (10).jpg",
+          "2 (121).jpg",
+          "2 (168).jpg",
+          "2 (245).jpg",
+          "2 (267).jpg",
+          "2 (30).jpg",
+          "2 (349).jpg",
+          "2 (38).jpg",
+          "2 (44).jpg",
+          "2 (7).jpg",
+          "3 (102).jpg",
+          "3 (112).jpg",
+          "3 (115).jpg",
+          "3 (116).jpg",
+          "3 (117).jpg",
+          "3 (245).jpg",
+          "3 (249).jpg",
+          "3 (348).jpg",
+          "3 (37).jpg",
+          "3 (42).jpg",
+          "4 (1).jpg",
+          "4 (15).jpg",
+          "4 (24).jpg",
+          "4 (247).jpg",
+          "4 (248).jpg",
+          "4 (289).jpg",
+          "4 (33).jpg",
+          "4 (39).jpg",
+          "4 (62).jpg",
+          "4 (85).jpg"
+        ],
+        "mAP50-95": 0.5314026987654021,
+        "mAP50": 0.6561479853269563,
+        "per_class": {
+          "buffalo": 0.6334,
+          "elephant": 0.7798,
+          "rhino": 0.2417,
+          "zebra": 0.9696
+        },
+        "latency": {
+          "mean_ms": 214.42743628059176,
+          "p50_ms": 200.76415000949055,
+          "p95_ms": 322.5182749447413
+        }
+      },
+      {
+        "k": 10,
+        "seed": 2,
+        "n_reference_images": 40,
+        "reference_images": [
+          "1 (119).jpg",
+          "1 (134).jpg",
+          "1 (155).jpg",
+          "1 (158).jpg",
+          "1 (210).jpg",
+          "1 (217).jpg",
+          "1 (246).jpg",
+          "1 (271).jpg",
+          "1 (306).jpg",
+          "1 (335).jpg",
+          "2 (121).jpg",
+          "2 (127).jpg",
+          "2 (27).jpg",
+          "2 (329).jpg",
+          "2 (335).jpg",
+          "2 (350).jpg",
+          "2 (375).jpg",
+          "2 (43).jpg",
+          "2 (81).jpg",
+          "2 (86).jpg",
+          "3 (113).jpg",
+          "3 (21).jpg",
+          "3 (22).jpg",
+          "3 (253).jpg",
+          "3 (255).jpg",
+          "3 (307).jpg",
+          "3 (31).jpg",
+          "3 (347).jpg",
+          "3 (37).jpg",
+          "3 (65).jpg",
+          "4 (178).jpg",
+          "4 (205).jpg",
+          "4 (212).jpg",
+          "4 (334).jpg",
+          "4 (339).jpg",
+          "4 (342).jpg",
+          "4 (38).jpg",
+          "4 (56).jpg",
+          "4 (96).jpg",
+          "4 (99).jpg"
+        ],
+        "mAP50-95": 0.5729048673637681,
+        "mAP50": 0.7088431608192207,
+        "per_class": {
+          "buffalo": 0.5821,
+          "elephant": 0.8408,
+          "rhino": 0.4413,
+          "zebra": 0.9712
+        },
+        "latency": {
+          "mean_ms": 284.8649769877207,
+          "p50_ms": 278.0985499266535,
+          "p95_ms": 373.72800009325147
+        }
+      }
+    ],
+    "models": {
+      "visual_prompt": "yoloe-11s-seg.pt",
+      "open_vocab": "yolov8s-worldv2.pt"
+    },
+    "environment": {
+      "python": "3.12.10",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.219",
+      "device": "cpu",
+      "gpu": null,
+      "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+      "time": "2026-11-29 10:21:28"
+    }
+  },
+  {
+    "dataset": "brain-tumor",
+    "domain": "medical (MRI)",
+    "split": "val",
+    "n_images": 121,
+    "n_objects": 123,
+    "classes": [
+      "tumor"
+    ],
+    "text_prompt": {
+      "mAP50-95": 0.0,
+      "mAP50": 0.0,
+      "latency": {
+        "mean_ms": 337.31733832779963,
+        "p50_ms": 351.5022499486804,
+        "p95_ms": 379.37359997304156
+      }
+    },
+    "find_similar": {
+      "1": {
+        "mAP50": {
+          "mean": 0.6338051916631403,
+          "std": 0.04311463194004607
+        },
+        "mAP50-95": {
+          "mean": 0.40574088691076904,
+          "std": 0.040040742516954775
+        }
+      },
+      "5": {
+        "mAP50": {
+          "mean": 0.6794088250322626,
+          "std": 0.02446946221220964
+        },
+        "mAP50-95": {
+          "mean": 0.4436625816713815,
+          "std": 0.017203680649523927
+        }
+      },
+      "10": {
+        "mAP50": {
+          "mean": 0.6907212971938709,
+          "std": 0.0029187109244657615
+        },
+        "mAP50-95": {
+          "mean": 0.4483998249489713,
+          "std": 0.0014931591333185985
+        }
+      }
+    },
+    "runs": [
+      {
+        "k": 1,
+        "seed": 0,
+        "n_reference_images": 1,
+        "reference_images": [
+          "val_1 (183).jpg"
+        ],
+        "mAP50-95": 0.45263916944011073,
+        "mAP50": 0.6824664004006985,
+        "per_class": {
+          "tumor": 0.6825
+        },
+        "latency": {
+          "mean_ms": 337.7525300117365,
+          "p50_ms": 347.7958500152454,
+          "p95_ms": 371.6604299726896
+        }
+      },
+      {
+        "k": 1,
+        "seed": 1,
+        "n_reference_images": 1,
+        "reference_images": [
+          "00130_78.jpg"
+        ],
+        "mAP50-95": 0.4097745568889849,
+        "mAP50": 0.641292385837603,
+        "per_class": {
+          "tumor": 0.6413
+        },
+        "latency": {
+          "mean_ms": 230.09094667504542,
+          "p50_ms": 204.9470499623567,
+          "p95_ms": 379.6223751385696
+        }
+      },
+      {
+        "k": 1,
+        "seed": 2,
+        "n_reference_images": 1,
+        "reference_images": [
+          "val_1 (85).jpg"
+        ],
+        "mAP50-95": 0.35480893440321154,
+        "mAP50": 0.5776567887511197,
+        "per_class": {
+          "tumor": 0.5777
+        },
+        "latency": {
+          "mean_ms": 205.8508150104899,
+          "p50_ms": 207.7815500088036,
+          "p95_ms": 245.0956600252539
+        }
+      },
+      {
+        "k": 5,
+        "seed": 0,
+        "n_reference_images": 5,
+        "reference_images": [
+          "00322_108.jpg",
+          "00350_151.jpg",
+          "val_1 (103).jpg",
+          "val_1 (183).jpg",
+          "val_1 (24).jpg"
+        ],
+        "mAP50-95": 0.4589380944264782,
+        "mAP50": 0.6994949262269995,
+        "per_class": {
+          "tumor": 0.6995
+        },
+        "latency": {
+          "mean_ms": 349.2910825123545,
+          "p50_ms": 391.2459500133991,
+          "p95_ms": 442.7557901362888
+        }
+      },
+      {
+        "k": 5,
+        "seed": 1,
+        "n_reference_images": 5,
+        "reference_images": [
+          "00130_78.jpg",
+          "70 (10).jpg",
+          "val_1 (109).jpg",
+          "val_1 (144).jpg",
+          "val_1 (186).jpg"
+        ],
+        "mAP50-95": 0.4196253138868471,
+        "mAP50": 0.6449620190778139,
+        "per_class": {
+          "tumor": 0.645
+        },
+        "latency": {
+          "mean_ms": 202.020146655074,
+          "p50_ms": 200.19515010062605,
+          "p95_ms": 240.92179518193007
+        }
+      },
+      {
+        "k": 5,
+        "seed": 2,
+        "n_reference_images": 5,
+        "reference_images": [
+          "00095_243.jpg",
+          "val_1 (188).jpg",
+          "val_1 (20).jpg",
+          "val_1 (78).jpg",
+          "val_1 (85).jpg"
+        ],
+        "mAP50-95": 0.45242433670081905,
+        "mAP50": 0.6937695297919746,
+        "per_class": {
+          "tumor": 0.6938
+        },
+        "latency": {
+          "mean_ms": 251.3513908314053,
+          "p50_ms": 224.9105500523001,
+          "p95_ms": 329.93247505510203
+        }
+      },
+      {
+        "k": 10,
+        "seed": 0,
+        "n_reference_images": 10,
+        "reference_images": [
+          "00078_239.jpg",
+          "00177_125.jpg",
+          "00322_108.jpg",
+          "00350_151.jpg",
+          "62 (10).jpg",
+          "64 (5).jpg",
+          "val_1 (103).jpg",
+          "val_1 (183).jpg",
+          "val_1 (24).jpg",
+          "val_1 (94).jpg"
+        ],
+        "mAP50-95": 0.45044555241232953,
+        "mAP50": 0.6897051689965356,
+        "per_class": {
+          "tumor": 0.6897
+        },
+        "latency": {
+          "mean_ms": 302.5942583277356,
+          "p50_ms": 284.046950051561,
+          "p95_ms": 446.186044823844
+        }
+      },
+      {
+        "k": 10,
+        "seed": 1,
+        "n_reference_images": 10,
+        "reference_images": [
+          "00100_102.jpg",
+          "00124_168.jpg",
+          "00130_78.jpg",
+          "00176_145.jpg",
+          "62 (6).jpg",
+          "70 (10).jpg",
+          "val_1 (106).jpg",
+          "val_1 (109).jpg",
+          "val_1 (144).jpg",
+          "val_1 (186).jpg"
+        ],
+        "mAP50-95": 0.44783032162068603,
+        "mAP50": 0.6877646935154164,
+        "per_class": {
+          "tumor": 0.6878
+        },
+        "latency": {
+          "mean_ms": 274.1424091528946,
+          "p50_ms": 238.5917998617515,
+          "p95_ms": 422.24995982833207
+        }
+      },
+      {
+        "k": 10,
+        "seed": 2,
+        "n_reference_images": 10,
+        "reference_images": [
+          "00095_243.jpg",
+          "00112_10.jpg",
+          "00116_15.jpg",
+          "00150_10.jpg",
+          "00306_102.jpg",
+          "val_1 (175).jpg",
+          "val_1 (188).jpg",
+          "val_1 (20).jpg",
+          "val_1 (78).jpg",
+          "val_1 (85).jpg"
+        ],
+        "mAP50-95": 0.44692360081389826,
+        "mAP50": 0.6946940290696607,
+        "per_class": {
+          "tumor": 0.6947
+        },
+        "latency": {
+          "mean_ms": 208.73123584121154,
+          "p50_ms": 210.2346500614658,
+          "p95_ms": 250.88712009601295
+        }
+      }
+    ],
+    "models": {
+      "visual_prompt": "yoloe-11s-seg.pt",
+      "open_vocab": "yolov8s-worldv2.pt"
+    },
+    "environment": {
+      "python": "3.12.10",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.219",
+      "device": "cpu",
+      "gpu": null,
+      "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+      "time": "2026-11-29 10:27:21"
+    }
+  },
+  {
+    "dataset": "signature",
+    "domain": "documents",
+    "split": "val",
+    "n_images": 35,
+    "n_objects": 35,
+    "classes": [
+      "signature"
+    ],
+    "text_prompt": {
+      "mAP50-95": 0.0,
+      "mAP50": 0.0,
+      "latency": {
+        "mean_ms": 211.9408676345997,
+        "p50_ms": 214.08305002842098,
+        "p95_ms": 242.6486799959093
+      }
+    },
+    "find_similar": {
+      "1": {
+        "mAP50": {
+          "mean": 0.3507039816169734,
+          "std": 0.1118663890992242
+        },
+        "mAP50-95": {
+          "mean": 0.16909767516586835,
+          "std": 0.08374689081491175
+        }
+      },
+      "5": {
+        "mAP50": {
+          "mean": 0.5421887645237019,
+          "std": 0.03670022927001945
+        },
+        "mAP50-95": {
+          "mean": 0.25708375997958793,
+          "std": 0.014042250490035199
+        }
+      },
+      "10": {
+        "mAP50": {
+          "mean": 0.543133986226317,
+          "std": 0.015703238054809027
+        },
+        "mAP50-95": {
+          "mean": 0.2588774242529527,
+          "std": 0.0069109662081366105
+        }
+      }
+    },
+    "runs": [
+      {
+        "k": 1,
+        "seed": 0,
+        "n_reference_images": 1,
+        "reference_images": [
+          "Frame_388.jpg"
+        ],
+        "mAP50-95": 0.28735241737213435,
+        "mAP50": 0.5083522671405899,
+        "per_class": {
+          "signature": 0.5084
+        },
+        "latency": {
+          "mean_ms": 173.03782353615935,
+          "p50_ms": 177.85530001856387,
+          "p95_ms": 205.2072000107728
+        }
+      },
+      {
+        "k": 1,
+        "seed": 1,
+        "n_reference_images": 1,
+        "reference_images": [
+          "Frame_178.jpg"
+        ],
+        "mAP50-95": 0.11564256472708243,
+        "mAP50": 0.2604169828084912,
+        "per_class": {
+          "signature": 0.2604
+        },
+        "latency": {
+          "mean_ms": 160.52842351799723,
+          "p50_ms": 156.86614997684956,
+          "p95_ms": 190.23359006969258
+        }
+      },
+      {
+        "k": 1,
+        "seed": 2,
+        "n_reference_images": 1,
+        "reference_images": [
+          "Frame_130.jpg"
+        ],
+        "mAP50-95": 0.10429804339838818,
+        "mAP50": 0.2833426949018393,
+        "per_class": {
+          "signature": 0.2833
+        },
+        "latency": {
+          "mean_ms": 169.42901177304412,
+          "p50_ms": 160.99875001236796,
+          "p95_ms": 206.79994487436485
+        }
+      },
+      {
+        "k": 5,
+        "seed": 0,
+        "n_reference_images": 5,
+        "reference_images": [
+          "Frame_122.jpg",
+          "Frame_296.jpg",
+          "Frame_388.jpg",
+          "Frame_408.jpg",
+          "Frame_72.jpg"
+        ],
+        "mAP50-95": 0.24117430393516384,
+        "mAP50": 0.5114749794498529,
+        "per_class": {
+          "signature": 0.5115
+        },
+        "latency": {
+          "mean_ms": 168.76932061688208,
+          "p50_ms": 164.76345004048198,
+          "p95_ms": 203.97792509756982
+        }
+      },
+      {
+        "k": 5,
+        "seed": 1,
+        "n_reference_images": 5,
+        "reference_images": [
+          "Frame_138.jpg",
+          "Frame_170.jpg",
+          "Frame_178.jpg",
+          "Frame_294.jpg",
+          "Frame_62.jpg"
+        ],
+        "mAP50-95": 0.2547455727434661,
+        "mAP50": 0.5213122774565092,
+        "per_class": {
+          "signature": 0.5213
+        },
+        "latency": {
+          "mean_ms": 167.04531765186832,
+          "p50_ms": 164.99930003192276,
+          "p95_ms": 200.45465503353626
+        }
+      },
+      {
+        "k": 5,
+        "seed": 2,
+        "n_reference_images": 5,
+        "reference_images": [
+          "Frame_130.jpg",
+          "Frame_148.jpg",
+          "Frame_152.jpg",
+          "Frame_242.jpg",
+          "Frame_374.jpg"
+        ],
+        "mAP50-95": 0.27533140326013394,
+        "mAP50": 0.5937790366647434,
+        "per_class": {
+          "signature": 0.5938
+        },
+        "latency": {
+          "mean_ms": 165.89631178580663,
+          "p50_ms": 161.11300012562424,
+          "p95_ms": 190.02350999508053
+        }
+      },
+      {
+        "k": 10,
+        "seed": 0,
+        "n_reference_images": 10,
+        "reference_images": [
+          "Frame_122.jpg",
+          "Frame_296.jpg",
+          "Frame_334.jpg",
+          "Frame_372.jpg",
+          "Frame_388.jpg",
+          "Frame_398.jpg",
+          "Frame_408.jpg",
+          "Frame_52.jpg",
+          "Frame_56.jpg",
+          "Frame_72.jpg"
+        ],
+        "mAP50-95": 0.2651083657301546,
+        "mAP50": 0.5620309659817654,
+        "per_class": {
+          "signature": 0.562
+        },
+        "latency": {
+          "mean_ms": 164.7189970689771,
+          "p50_ms": 156.6194499609992,
+          "p95_ms": 199.58635007496923
+        }
+      },
+      {
+        "k": 10,
+        "seed": 1,
+        "n_reference_images": 10,
+        "reference_images": [
+          "Frame_138.jpg",
+          "Frame_156.jpg",
+          "Frame_170.jpg",
+          "Frame_178.jpg",
+          "Frame_266.jpg",
+          "Frame_294.jpg",
+          "Frame_386.jpg",
+          "Frame_428.jpg",
+          "Frame_46.jpg",
+          "Frame_62.jpg"
+        ],
+        "mAP50-95": 0.2622829739196083,
+        "mAP50": 0.5437882506859325,
+        "per_class": {
+          "signature": 0.5438
+        },
+        "latency": {
+          "mean_ms": 171.94114705575083,
+          "p50_ms": 172.2967999521643,
+          "p95_ms": 193.32344500580803
+        }
+      },
+      {
+        "k": 10,
+        "seed": 2,
+        "n_reference_images": 10,
+        "reference_images": [
+          "Frame_120.jpg",
+          "Frame_130.jpg",
+          "Frame_148.jpg",
+          "Frame_152.jpg",
+          "Frame_194.jpg",
+          "Frame_242.jpg",
+          "Frame_270.jpg",
+          "Frame_292.jpg",
+          "Frame_336.jpg",
+          "Frame_374.jpg"
+        ],
+        "mAP50-95": 0.24924093310909515,
+        "mAP50": 0.5235827420112532,
+        "per_class": {
+          "signature": 0.5236
+        },
+        "latency": {
+          "mean_ms": 184.02617059730213,
+          "p50_ms": 177.87504999432713,
+          "p95_ms": 221.78757997462526
+        }
+      }
+    ],
+    "models": {
+      "visual_prompt": "yoloe-11s-seg.pt",
+      "open_vocab": "yolov8s-worldv2.pt"
+    },
+    "environment": {
+      "python": "3.12.10",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.219",
+      "device": "cpu",
+      "gpu": null,
+      "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+      "time": "2026-11-29 10:28:42"
+    }
+  },
+  {
+    "dataset": "medical-pills",
+    "domain": "products",
+    "split": "val",
+    "n_images": 23,
+    "n_objects": 399,
+    "classes": [
+      "pill"
+    ],
+    "text_prompt": {
+      "mAP50-95": 0.3892796550054137,
+      "mAP50": 0.7307550891612352,
+      "latency": {
+        "mean_ms": 220.39167731153694,
+        "p50_ms": 219.82955012936145,
+        "p95_ms": 250.5368801765144
+      }
+    },
+    "find_similar": {
+      "1": {
+        "mAP50": {
+          "mean": 0.78819009448484,
+          "std": 0.03945399251560188
+        },
+        "mAP50-95": {
+          "mean": 0.38218736921428925,
+          "std": 0.03226627870410108
+        }
+      },
+      "5": {
+        "mAP50": {
+          "mean": 0.7829683099457295,
+          "std": 0.014303465907136085
+        },
+        "mAP50-95": {
+          "mean": 0.36829778682775244,
+          "std": 0.006864882378175382
+        }
+      },
+      "10": {
+        "mAP50": {
+          "mean": 0.7963692772832447,
+          "std": 0.008718080783949771
+        },
+        "mAP50-95": {
+          "mean": 0.36659351170098087,
+          "std": 0.0070394051459915724
+        }
+      }
+    },
+    "runs": [
+      {
+        "k": 1,
+        "seed": 0,
+        "n_reference_images": 1,
+        "reference_images": [
+          "Frame_308.jpg"
+        ],
+        "mAP50-95": 0.37952537138956566,
+        "mAP50": 0.8049217976125262,
+        "per_class": {
+          "pill": 0.8049
+        },
+        "latency": {
+          "mean_ms": 174.51776364098558,
+          "p50_ms": 172.05264989752322,
+          "p95_ms": 203.64835995715111
+        }
+      },
+      {
+        "k": 1,
+        "seed": 1,
+        "n_reference_images": 1,
+        "reference_images": [
+          "Frame_160.jpg"
+        ],
+        "mAP50-95": 0.42296902639494827,
+        "mAP50": 0.825921573331412,
+        "per_class": {
+          "pill": 0.8259
+        },
+        "latency": {
+          "mean_ms": 180.95300000541928,
+          "p50_ms": 181.7191500449553,
+          "p95_ms": 210.51043989136815
+        }
+      },
+      {
+        "k": 1,
+        "seed": 2,
+        "n_reference_images": 1,
+        "reference_images": [
+          "Frame_120.jpg"
+        ],
+        "mAP50-95": 0.3440677098583539,
+        "mAP50": 0.7337269125105818,
+        "per_class": {
+          "pill": 0.7337
+        },
+        "latency": {
+          "mean_ms": 188.75650456175208,
+          "p50_ms": 195.4650500556454,
+          "p95_ms": 205.497724970337
+        }
+      },
+      {
+        "k": 5,
+        "seed": 0,
+        "n_reference_images": 5,
+        "reference_images": [
+          "Frame_116.jpg",
+          "Frame_228.jpg",
+          "Frame_308.jpg",
+          "Frame_320.jpg",
+          "Frame_376.jpg"
+        ],
+        "mAP50-95": 0.3600218133386479,
+        "mAP50": 0.8025439344765675,
+        "per_class": {
+          "pill": 0.8025
+        },
+        "latency": {
+          "mean_ms": 171.28445457836443,
+          "p50_ms": 166.84455005452037,
+          "p95_ms": 198.86067988118157
+        }
+      },
+      {
+        "k": 5,
+        "seed": 1,
+        "n_reference_images": 5,
+        "reference_images": [
+          "Frame_124.jpg",
+          "Frame_156.jpg",
+          "Frame_160.jpg",
+          "Frame_224.jpg",
+          "Frame_408.jpg"
+        ],
+        "mAP50-95": 0.36804019486125833,
+        "mAP50": 0.7775941014918971,
+        "per_class": {
+          "pill": 0.7776
+        },
+        "latency": {
+          "mean_ms": 186.39115908775818,
+          "p50_ms": 190.68780005909503,
+          "p95_ms": 215.95358488848433
+        }
+      },
+      {
+        "k": 5,
+        "seed": 2,
+        "n_reference_images": 5,
+        "reference_images": [
+          "Frame_120.jpg",
+          "Frame_132.jpg",
+          "Frame_136.jpg",
+          "Frame_180.jpg",
+          "Frame_296.jpg"
+        ],
+        "mAP50-95": 0.376831352283351,
+        "mAP50": 0.7687668938687242,
+        "per_class": {
+          "pill": 0.7688
+        },
+        "latency": {
+          "mean_ms": 190.15740453985265,
+          "p50_ms": 192.580149974674,
+          "p95_ms": 202.84906497690827
+        }
+      },
+      {
+        "k": 10,
+        "seed": 0,
+        "n_reference_images": 10,
+        "reference_images": [
+          "Frame_116.jpg",
+          "Frame_228.jpg",
+          "Frame_252.jpg",
+          "Frame_288.jpg",
+          "Frame_308.jpg",
+          "Frame_316.jpg",
+          "Frame_320.jpg",
+          "Frame_356.jpg",
+          "Frame_36.jpg",
+          "Frame_376.jpg"
+        ],
+        "mAP50-95": 0.36003625015587093,
+        "mAP50": 0.8058918640795862,
+        "per_class": {
+          "pill": 0.8059
+        },
+        "latency": {
+          "mean_ms": 162.44038634679535,
+          "p50_ms": 160.01734987366945,
+          "p95_ms": 194.9617450358346
+        }
+      },
+      {
+        "k": 10,
+        "seed": 1,
+        "n_reference_images": 10,
+        "reference_images": [
+          "Frame_124.jpg",
+          "Frame_156.jpg",
+          "Frame_160.jpg",
+          "Frame_224.jpg",
+          "Frame_304.jpg",
+          "Frame_336.jpg",
+          "Frame_352.jpg",
+          "Frame_368.jpg",
+          "Frame_408.jpg",
+          "Frame_60.jpg"
+        ],
+        "mAP50-95": 0.3633851109501127,
+        "mAP50": 0.7983901409433275,
+        "per_class": {
+          "pill": 0.7984
+        },
+        "latency": {
+          "mean_ms": 286.91315454092216,
+          "p50_ms": 281.8748499266803,
+          "p95_ms": 346.6001049615442
+        }
+      },
+      {
+        "k": 10,
+        "seed": 2,
+        "n_reference_images": 10,
+        "reference_images": [
+          "Frame_120.jpg",
+          "Frame_132.jpg",
+          "Frame_136.jpg",
+          "Frame_180.jpg",
+          "Frame_204.jpg",
+          "Frame_224.jpg",
+          "Frame_256.jpg",
+          "Frame_296.jpg",
+          "Frame_44.jpg",
+          "Frame_72.jpg"
+        ],
+        "mAP50-95": 0.376359173996959,
+        "mAP50": 0.7848258268268204,
+        "per_class": {
+          "pill": 0.7848
+        },
+        "latency": {
+          "mean_ms": 189.3965500110591,
+          "p50_ms": 189.87204995937645,
+          "p95_ms": 210.21516501205042
+        }
+      }
+    ],
+    "models": {
+      "visual_prompt": "yoloe-11s-seg.pt",
+      "open_vocab": "yolov8s-worldv2.pt"
+    },
+    "environment": {
+      "python": "3.12.10",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.219",
+      "device": "cpu",
+      "gpu": null,
+      "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+      "time": "2026-11-29 10:29:54"
+    }
+  }
+]

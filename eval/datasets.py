@@ -18,9 +18,16 @@ Each dataset answers a different question about a general-purpose
    in-app fine-tuning learns classes the generic models handle poorly.
    Source: Ultralytics (AGPL-3.0), https://docs.ultralytics.com/datasets/detect/african-wildlife/
 
+4. Other image domains - brain-tumor (MRI), signature (scanned documents),
+   medical-pills (product photos). One class each. Measures whether the AI
+   assistance still helps outside everyday photos, where class names are poor
+   text prompts (find-similar vs. YOLO-World, eval_similar.py).
+   Source: Ultralytics (AGPL-3.0), https://docs.ultralytics.com/datasets/detect/
+
     python -m eval.datasets coco --n 500
     python -m eval.datasets lvis --n 500
     python -m eval.datasets wildlife
+    python -m eval.datasets domains
 """
 from __future__ import annotations
 
@@ -181,13 +188,14 @@ def _yolo_to_coco(img_dir: Path, lbl_dir: Path, names: list[str]) -> dict:
             "categories": [{"id": i + 1, "name": n} for i, n in enumerate(names)]}
 
 
-def prepare_wildlife() -> Path:
-    """African Wildlife: YOLO layout + COCO json for each split."""
-    out = DATA_DIR / "african-wildlife"
+def prepare_yolo_zip(name: str, url: str, classes: list[str]) -> Path:
+    """A YOLO-format dataset zip -> <DATA_DIR>/<name> with images/<split>, labels/<split>
+    and a COCO json per split (<split>.json)."""
+    out = DATA_DIR / name
     if (out / "val.json").exists():
         print(f"exists: {out}")
         return out
-    z = _download(WILDLIFE_URL, DATA_DIR / "_raw" / "african-wildlife.zip")
+    z = _download(url, DATA_DIR / "_raw" / f"{name}.zip")
     with zipfile.ZipFile(z) as zf:
         zf.extractall(out)
     # Normalise layout to <out>/images/<split>, <out>/labels/<split>
@@ -195,21 +203,40 @@ def prepare_wildlife() -> Path:
     if root != out:
         for sub in ("images", "labels"):
             shutil.move(str(root / sub), str(out / sub))
-    for split in ("train", "val", "test"):
-        if (out / "images" / split).exists():
-            coco = _yolo_to_coco(out / "images" / split, out / "labels" / split, WILDLIFE_CLASSES)
-            (out / f"{split}.json").write_text(json.dumps(coco))
-            print(f"wildlife {split}: {len(coco['images'])} images, {len(coco['annotations'])} objects")
-    names = "\n".join(f"  {i}: {n}" for i, n in enumerate(WILDLIFE_CLASSES))
+    splits = [s for s in ("train", "val", "test") if (out / "images" / s).exists()]
+    for split in splits:
+        coco = _yolo_to_coco(out / "images" / split, out / "labels" / split, classes)
+        (out / f"{split}.json").write_text(json.dumps(coco))
+        print(f"{name} {split}: {len(coco['images'])} images, {len(coco['annotations'])} objects")
+    names = "\n".join(f"  {i}: {n}" for i, n in enumerate(classes))
     (out / "data.yaml").write_text(
-        f"path: {out.as_posix()}\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n{names}\n"
+        f"path: {out.as_posix()}\n" + "".join(f"{s}: images/{s}\n" for s in splits) + f"names:\n{names}\n"
     )
     return out
 
 
+def prepare_wildlife() -> Path:
+    """African Wildlife: YOLO layout + COCO json for each split."""
+    return prepare_yolo_zip("african-wildlife", WILDLIFE_URL, WILDLIFE_CLASSES)
+
+
+# Small public datasets from domains other than everyday photos (all Ultralytics, AGPL-3.0).
+# They test the "any image domain" requirement: medical scans, documents, products.
+DOMAIN_DATASETS = {
+    "brain-tumor": ("https://github.com/ultralytics/assets/releases/download/v0.0.0/brain-tumor.zip", ["tumor"]),
+    "signature": ("https://github.com/ultralytics/assets/releases/download/v0.0.0/signature.zip", ["signature"]),
+    "medical-pills": ("https://github.com/ultralytics/assets/releases/download/v0.0.0/medical-pills.zip", ["pill"]),
+}
+
+
+def prepare_domain(name: str) -> Path:
+    url, classes = DOMAIN_DATASETS[name]
+    return prepare_yolo_zip(name, url, classes)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("dataset", choices=["coco", "lvis", "wildlife", "all"])
+    ap.add_argument("dataset", choices=["coco", "lvis", "wildlife", "domains", "all"])
     ap.add_argument("--n", type=int, default=500, help="COCO / LVIS subset size")
     args = ap.parse_args()
     if args.dataset in ("coco", "all"):
@@ -218,6 +245,9 @@ def main():
         prepare_lvis(args.n)
     if args.dataset in ("wildlife", "all"):
         prepare_wildlife()
+    if args.dataset in ("domains", "all"):
+        for name in DOMAIN_DATASETS:
+            prepare_domain(name)
 
 
 if __name__ == "__main__":

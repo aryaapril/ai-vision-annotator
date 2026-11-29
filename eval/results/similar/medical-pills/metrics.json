@@ -1,0 +1,267 @@
+{
+  "dataset": "medical-pills",
+  "domain": "products",
+  "split": "val",
+  "n_images": 23,
+  "n_objects": 399,
+  "classes": [
+    "pill"
+  ],
+  "text_prompt": {
+    "mAP50-95": 0.3892796550054137,
+    "mAP50": 0.7307550891612352,
+    "latency": {
+      "mean_ms": 220.39167731153694,
+      "p50_ms": 219.82955012936145,
+      "p95_ms": 250.5368801765144
+    }
+  },
+  "find_similar": {
+    "1": {
+      "mAP50": {
+        "mean": 0.78819009448484,
+        "std": 0.03945399251560188
+      },
+      "mAP50-95": {
+        "mean": 0.38218736921428925,
+        "std": 0.03226627870410108
+      }
+    },
+    "5": {
+      "mAP50": {
+        "mean": 0.7829683099457295,
+        "std": 0.014303465907136085
+      },
+      "mAP50-95": {
+        "mean": 0.36829778682775244,
+        "std": 0.006864882378175382
+      }
+    },
+    "10": {
+      "mAP50": {
+        "mean": 0.7963692772832447,
+        "std": 0.008718080783949771
+      },
+      "mAP50-95": {
+        "mean": 0.36659351170098087,
+        "std": 0.0070394051459915724
+      }
+    }
+  },
+  "runs": [
+    {
+      "k": 1,
+      "seed": 0,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_308.jpg"
+      ],
+      "mAP50-95": 0.37952537138956566,
+      "mAP50": 0.8049217976125262,
+      "per_class": {
+        "pill": 0.8049
+      },
+      "latency": {
+        "mean_ms": 174.51776364098558,
+        "p50_ms": 172.05264989752322,
+        "p95_ms": 203.64835995715111
+      }
+    },
+    {
+      "k": 1,
+      "seed": 1,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_160.jpg"
+      ],
+      "mAP50-95": 0.42296902639494827,
+      "mAP50": 0.825921573331412,
+      "per_class": {
+        "pill": 0.8259
+      },
+      "latency": {
+        "mean_ms": 180.95300000541928,
+        "p50_ms": 181.7191500449553,
+        "p95_ms": 210.51043989136815
+      }
+    },
+    {
+      "k": 1,
+      "seed": 2,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_120.jpg"
+      ],
+      "mAP50-95": 0.3440677098583539,
+      "mAP50": 0.7337269125105818,
+      "per_class": {
+        "pill": 0.7337
+      },
+      "latency": {
+        "mean_ms": 188.75650456175208,
+        "p50_ms": 195.4650500556454,
+        "p95_ms": 205.497724970337
+      }
+    },
+    {
+      "k": 5,
+      "seed": 0,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_116.jpg",
+        "Frame_228.jpg",
+        "Frame_308.jpg",
+        "Frame_320.jpg",
+        "Frame_376.jpg"
+      ],
+      "mAP50-95": 0.3600218133386479,
+      "mAP50": 0.8025439344765675,
+      "per_class": {
+        "pill": 0.8025
+      },
+      "latency": {
+        "mean_ms": 171.28445457836443,
+        "p50_ms": 166.84455005452037,
+        "p95_ms": 198.86067988118157
+      }
+    },
+    {
+      "k": 5,
+      "seed": 1,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_124.jpg",
+        "Frame_156.jpg",
+        "Frame_160.jpg",
+        "Frame_224.jpg",
+        "Frame_408.jpg"
+      ],
+      "mAP50-95": 0.36804019486125833,
+      "mAP50": 0.7775941014918971,
+      "per_class": {
+        "pill": 0.7776
+      },
+      "latency": {
+        "mean_ms": 186.39115908775818,
+        "p50_ms": 190.68780005909503,
+        "p95_ms": 215.95358488848433
+      }
+    },
+    {
+      "k": 5,
+      "seed": 2,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_120.jpg",
+        "Frame_132.jpg",
+        "Frame_136.jpg",
+        "Frame_180.jpg",
+        "Frame_296.jpg"
+      ],
+      "mAP50-95": 0.376831352283351,
+      "mAP50": 0.7687668938687242,
+      "per_class": {
+        "pill": 0.7688
+      },
+      "latency": {
+        "mean_ms": 190.15740453985265,
+        "p50_ms": 192.580149974674,
+        "p95_ms": 202.84906497690827
+      }
+    },
+    {
+      "k": 10,
+      "seed": 0,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_116.jpg",
+        "Frame_228.jpg",
+        "Frame_252.jpg",
+        "Frame_288.jpg",
+        "Frame_308.jpg",
+        "Frame_316.jpg",
+        "Frame_320.jpg",
+        "Frame_356.jpg",
+        "Frame_36.jpg",
+        "Frame_376.jpg"
+      ],
+      "mAP50-95": 0.36003625015587093,
+      "mAP50": 0.8058918640795862,
+      "per_class": {
+        "pill": 0.8059
+      },
+      "latency": {
+        "mean_ms": 162.44038634679535,
+        "p50_ms": 160.01734987366945,
+        "p95_ms": 194.9617450358346
+      }
+    },
+    {
+      "k": 10,
+      "seed": 1,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_124.jpg",
+        "Frame_156.jpg",
+        "Frame_160.jpg",
+        "Frame_224.jpg",
+        "Frame_304.jpg",
+        "Frame_336.jpg",
+        "Frame_352.jpg",
+        "Frame_368.jpg",
+        "Frame_408.jpg",
+        "Frame_60.jpg"
+      ],
+      "mAP50-95": 0.3633851109501127,
+      "mAP50": 0.7983901409433275,
+      "per_class": {
+        "pill": 0.7984
+      },
+      "latency": {
+        "mean_ms": 286.91315454092216,
+        "p50_ms": 281.8748499266803,
+        "p95_ms": 346.6001049615442
+      }
+    },
+    {
+      "k": 10,
+      "seed": 2,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_120.jpg",
+        "Frame_132.jpg",
+        "Frame_136.jpg",
+        "Frame_180.jpg",
+        "Frame_204.jpg",
+        "Frame_224.jpg",
+        "Frame_256.jpg",
+        "Frame_296.jpg",
+        "Frame_44.jpg",
+        "Frame_72.jpg"
+      ],
+      "mAP50-95": 0.376359173996959,
+      "mAP50": 0.7848258268268204,
+      "per_class": {
+        "pill": 0.7848
+      },
+      "latency": {
+        "mean_ms": 189.3965500110591,
+        "p50_ms": 189.87204995937645,
+        "p95_ms": 210.21516501205042
+      }
+    }
+  ],
+  "models": {
+    "visual_prompt": "yoloe-11s-seg.pt",
+    "open_vocab": "yolov8s-worldv2.pt"
+  },
+  "environment": {
+    "python": "3.12.10",
+    "torch": "2.15.0+cpu",
+    "ultralytics": "8.4.219",
+    "device": "cpu",
+    "gpu": null,
+    "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "time": "2026-11-29 10:29:54"
+  }
+}

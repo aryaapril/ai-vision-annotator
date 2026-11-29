@@ -1,0 +1,142 @@
+[
+  {
+    "image": "Frame_432.jpg",
+    "fp": 16,
+    "fn": 1,
+    "tp": 17,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_144.jpg",
+    "fp": 16,
+    "fn": 0,
+    "tp": 16,
+    "fn_classes": [],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_416.jpg",
+    "fp": 15,
+    "fn": 1,
+    "tp": 17,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_452.jpg",
+    "fp": 13,
+    "fn": 3,
+    "tp": 16,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_456.jpg",
+    "fp": 14,
+    "fn": 2,
+    "tp": 18,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_392.jpg",
+    "fp": 15,
+    "fn": 0,
+    "tp": 17,
+    "fn_classes": [],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_364.jpg",
+    "fp": 12,
+    "fn": 2,
+    "tp": 13,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_84.jpg",
+    "fp": 12,
+    "fn": 2,
+    "tp": 16,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_384.jpg",
+    "fp": 12,
+    "fn": 1,
+    "tp": 17,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_48.jpg",
+    "fp": 10,
+    "fn": 3,
+    "tp": 12,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_172.jpg",
+    "fp": 11,
+    "fn": 1,
+    "tp": 19,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  },
+  {
+    "image": "Frame_264.jpg",
+    "fp": 9,
+    "fn": 3,
+    "tp": 15,
+    "fn_classes": [
+      "pill"
+    ],
+    "fp_classes": [
+      "pill"
+    ]
+  }
+]

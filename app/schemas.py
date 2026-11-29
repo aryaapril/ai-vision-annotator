@@ -74,7 +74,7 @@ class AnnotationIn(BaseModel):
     bbox: list[float] | None = Field(default=None, description="[x, y, w, h]")
     polygon: list[Ring] = Field(default_factory=list)
     score: float | None = None
-    source: Literal["manual", "detector", "open_vocab", "segmenter", "finetuned"] = "manual"
+    source: Literal["manual", "detector", "open_vocab", "segmenter", "finetuned", "visual_prompt"] = "manual"
     status: Literal["accepted", "pending"] = "accepted"
 
     @field_validator("bbox")
@@ -131,8 +131,9 @@ class SessionIn(BaseModel):
 
 # ------------------------------------------------------------------ AI
 class DetectRequest(BaseModel):
-    # auto: closed-set COCO detector if every project class is a COCO class,
-    #       fine-tuned model if one exists, else open-vocabulary.
+    # auto: the project's fine-tuned model if one exists (classes it does not know fall
+    #       back to the pretrained models); otherwise class names the closed-set detector
+    #       knows (read from the model) -> detector, all others -> open-vocabulary.
     engine: Literal["auto", "detector", "open_vocab", "finetuned"] = "auto"
     conf: float = Field(default=0.05, ge=0.0, le=1.0)
     iou: float = Field(default=0.6, ge=0.0, le=1.0)
@@ -158,6 +159,31 @@ class DetectResponse(BaseModel):
     inference_ms: float
     suggestions: list[Suggestion]
     unmapped_labels: list[str] = Field(default_factory=list)
+    # Find-similar only: number of labelled images whose boxes served as examples.
+    reference_images: int = 0
+
+
+class Example(BaseModel):
+    class_id: int
+    bbox: list[float] = Field(description="[x, y, w, h] on the current image")
+
+
+class SimilarRequest(BaseModel):
+    """Find objects that look like example boxes (visual prompts, no class names needed)."""
+
+    # Example boxes on the current image, e.g. one the user just drew (may be unsaved).
+    examples: list[Example] = Field(default_factory=list)
+    # Restrict to these classes (default: every class that has at least one example).
+    class_ids: list[int] | None = None
+    # Also use accepted annotations of the current image and of other labelled images.
+    use_project: bool = True
+    # Use the current image's saved boxes as examples when none are sent. The model check
+    # turns this off: the image being scored must not prompt the model with its own answer.
+    use_current_image: bool = True
+    max_reference_images: int = Field(default=8, ge=0, le=32)
+    conf: float = Field(default=0.1, ge=0.0, le=1.0)
+    iou: float = Field(default=0.6, ge=0.0, le=1.0)
+    with_masks: bool = False
 
 
 class SegmentRequest(BaseModel):
@@ -203,6 +229,13 @@ class FinetuneRequest(BaseModel):
     # pretrained backbone (10 layers) when few images are labelled. The rule is
     # justified by the ablation in eval/finetune_curve.py.
     freeze: int | None = Field(default=None, ge=0, le=22)
+
+
+class ModelCheckRequest(BaseModel):
+    """Score the AI against the user's own verified images (images marked done)."""
+
+    engine: Literal["auto", "detector", "open_vocab", "finetuned", "similar"] = "auto"
+    max_images: int = Field(default=50, ge=3, le=500)
 
 
 class RankRequest(BaseModel):

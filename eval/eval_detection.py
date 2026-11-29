@@ -33,6 +33,9 @@ def resolve_dataset(name: str, split: str = "val") -> tuple[Path, Path]:
     if name == "wildlife":
         d = DATA_DIR / "african-wildlife"
         return d / "images" / split, d / f"{split}.json"
+    if (DATA_DIR / name / f"{split}.json").exists():  # prepared by eval.datasets (e.g. brain-tumor)
+        d = DATA_DIR / name
+        return d / "images" / split, d / f"{split}.json"
     p = Path(name)  # custom dir: images/<split> + <split>.json, or images/ + annotations.json (app export)
     if (p / f"{split}.json").exists():
         return p / "images" / split, p / f"{split}.json"

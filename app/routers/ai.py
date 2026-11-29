@@ -21,9 +21,11 @@ from ..schemas import (
     RankRequest,
     SegmentRequest,
     SegmentResponse,
+    SimilarRequest,
 )
 from ..services import active_learning, finetune
 from ..services.detection import EngineUnavailable, detect_image
+from ..services.similar import NoExamples, find_similar
 from ..services.export import image_path
 from .images import get_image_or_404
 from .projects import get_project_or_404
@@ -51,7 +53,7 @@ def ai_status():
     return {
         "device": registry.device(),
         "gpu": gpu,
-        "models": {k: registry.weights_name(k) for k in ("detector", "open_vocab", "segmenter")},
+        "models": {k: registry.weights_name(k) for k in ("detector", "open_vocab", "segmenter", "visual_prompt")},
         "loaded": registry.loaded(),
         "finetune_running": finetune.is_running(),
     }
@@ -69,6 +71,21 @@ def detect(image_id: int, req: DetectRequest, db: Session = Depends(get_session)
         raise
     except Exception as e:  # model download / CUDA errors surface as 503 with a clear message
         log.exception("detection failed")
+        raise HTTPException(503, f"AI model error: {e}") from e
+
+
+@router.post("/images/{image_id}/ai/similar", response_model=DetectResponse)
+def similar(image_id: int, req: SimilarRequest, db: Session = Depends(get_session)):
+    """Find objects that look like the user's example boxes (YOLOE visual prompts)."""
+    img = get_image_or_404(db, image_id)
+    try:
+        return find_similar(db, img, _img_file(img), req, _cache_key(img))
+    except NoExamples as e:
+        raise HTTPException(409, str(e)) from e
+    except HTTPException:
+        raise
+    except Exception as e:
+        log.exception("find-similar failed")
         raise HTTPException(503, f"AI model error: {e}") from e
 
 

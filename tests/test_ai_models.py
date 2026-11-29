@@ -20,7 +20,7 @@ def bus(client):
 def test_status(client):
     s = client.get("/api/ai/status").json()
     assert s["device"] in ("cpu", "cuda:0")
-    assert set(s["models"]) == {"detector", "open_vocab", "segmenter"}
+    assert set(s["models"]) == {"detector", "open_vocab", "segmenter", "visual_prompt"}
 
 
 def test_detect_auto_is_hybrid(client, bus):
@@ -33,6 +33,36 @@ def test_detect_auto_is_hybrid(client, bus):
     labels = [s["class_id"] for s in d["suggestions"]]
     assert by_cls["bus"] in labels and labels.count(by_cls["person"]) >= 3
     assert {s["source"] for s in d["suggestions"]} <= {"detector", "open_vocab"}
+
+
+def test_finetuned_falls_back_for_unknown_classes(client, bus, tmp_path):
+    """A fine-tune only knows the classes it was trained on. Classes added later ("shoe" here)
+    must still get suggestions in auto mode, from the pretrained models."""
+    import shutil
+
+    from app.db import Project, session_scope
+    from app.services.detection import detector_vocab
+
+    p, img = bus
+    # Stand-in for a finished fine-tuning run: any closed-set checkpoint at the usual path.
+    best = tmp_path / "run_1" / "train" / "weights" / "best.pt"
+    best.parent.mkdir(parents=True)
+    detector_vocab()  # make sure the pretrained detector weights are present
+    shutil.copy(Path(os.environ["WEIGHTS_DIR"]) / "yolo11n.pt", best)
+    with session_scope() as db:
+        db.get(Project, p["id"]).detector_weights = str(best)
+        db.commit()
+    try:
+        d = client.post(f"/api/images/{img['id']}/ai/detect", json={"conf": 0.05}).json()
+        assert d["engine"] == "finetuned+open_vocab"
+        assert {s["source"] for s in d["suggestions"]} == {"finetuned", "open_vocab"}
+        # Explicitly choosing the fine-tuned engine does not mix in other models.
+        d = client.post(f"/api/images/{img['id']}/ai/detect", json={"conf": 0.05, "engine": "finetuned"}).json()
+        assert d["engine"] == "finetuned" and {s["source"] for s in d["suggestions"]} == {"finetuned"}
+    finally:
+        with session_scope() as db:
+            db.get(Project, p["id"]).detector_weights = None
+            db.commit()
 
 
 def test_detect_with_masks(client, bus):

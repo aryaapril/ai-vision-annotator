@@ -1,0 +1,144 @@
+[
+  {
+    "image": "2 (130).jpg",
+    "fp": 0,
+    "fn": 6,
+    "tp": 4,
+    "fn_classes": [
+      "elephant"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "3 (209).jpg",
+    "fp": 3,
+    "fn": 3,
+    "tp": 0,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "elephant"
+    ]
+  },
+  {
+    "image": "1 (376).jpg",
+    "fp": 1,
+    "fn": 4,
+    "tp": 1,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "1 (222).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "elephant",
+      "rhino"
+    ]
+  },
+  {
+    "image": "1 (66).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "3 (166).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "elephant"
+    ]
+  },
+  {
+    "image": "3 (192).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "elephant"
+    ]
+  },
+  {
+    "image": "3 (219).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "elephant"
+    ]
+  },
+  {
+    "image": "2 (122).jpg",
+    "fp": 2,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "elephant"
+    ],
+    "fp_classes": [
+      "buffalo",
+      "rhino"
+    ]
+  },
+  {
+    "image": "3 (90).jpg",
+    "fp": 1,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "buffalo"
+    ]
+  },
+  {
+    "image": "1 (103).jpg",
+    "fp": 2,
+    "fn": 0,
+    "tp": 1,
+    "fn_classes": [],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "1 (130).jpg",
+    "fp": 1,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  }
+]

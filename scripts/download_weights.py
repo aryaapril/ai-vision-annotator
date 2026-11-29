@@ -11,8 +11,8 @@ import os
 from pathlib import Path
 
 SETS = {
-    "cpu": ["yolo11s.pt", "yolov8s-worldv2.pt", "mobile_sam.pt"],
-    "gpu": ["yolo11x.pt", "yolov8x-worldv2.pt", "sam2.1_l.pt"],
+    "cpu": ["yolo11s.pt", "yolov8s-worldv2.pt", "mobile_sam.pt", "yoloe-11s-seg.pt"],
+    "gpu": ["yolo11x.pt", "yolov8x-worldv2.pt", "sam2.1_l.pt", "yoloe-11l-seg.pt"],
 }
 SETS["all"] = SETS["cpu"] + SETS["gpu"] + ["yolo11n.pt", "yolo11m.pt", "yolo11l.pt", "sam2.1_b.pt", "sam2.1_t.pt"]
 

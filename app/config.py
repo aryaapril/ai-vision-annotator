@@ -32,6 +32,7 @@ class Settings:
     detector_model: str = field(default_factory=lambda: _env("DETECTOR_MODEL", "auto"))
     open_vocab_model: str = field(default_factory=lambda: _env("OPEN_VOCAB_MODEL", "auto"))
     segmenter_model: str = field(default_factory=lambda: _env("SEGMENTER_MODEL", "auto"))
+    visual_prompt_model: str = field(default_factory=lambda: _env("VISUAL_PROMPT_MODEL", "auto"))
 
     # Load models at startup instead of on first request.
     preload_models: bool = field(default_factory=lambda: _env("PRELOAD_MODELS", "0") == "1")

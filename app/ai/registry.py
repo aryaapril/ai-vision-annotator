@@ -23,6 +23,7 @@ DEFAULTS = {
     "detector": ("yolo11x.pt", "yolo11s.pt"),
     "open_vocab": ("yolov8x-worldv2.pt", "yolov8s-worldv2.pt"),
     "segmenter": ("sam2.1_l.pt", "mobile_sam.pt"),
+    "visual_prompt": ("yoloe-11l-seg.pt", "yoloe-11s-seg.pt"),
 }
 
 _device: str | None = None
@@ -59,6 +60,7 @@ def weights_name(kind: str) -> str:
         "detector": settings.detector_model,
         "open_vocab": settings.open_vocab_model,
         "segmenter": settings.segmenter_model,
+        "visual_prompt": settings.visual_prompt_model,
     }[kind]
     if configured and configured != "auto":
         return configured
@@ -123,6 +125,13 @@ def segmenter():
 
     name = weights_name("segmenter")
     return get_or_create(f"segmenter:{name}", lambda: Segmenter(weights_path(name), device()))
+
+
+def visual_prompt():
+    from .visual_prompt import VisualPromptDetector
+
+    name = weights_name("visual_prompt")
+    return get_or_create(f"visual_prompt:{name}", lambda: VisualPromptDetector(weights_path(name), device()))
 
 
 def finetuned(path: str):

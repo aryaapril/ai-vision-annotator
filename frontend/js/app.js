@@ -2,6 +2,7 @@
 
 import { api } from "./api.js";
 import { renderEditor } from "./editor.js";
+import { renderInsights } from "./insights.js";
 import { $, esc, toast, setCrumbs, fmtDate } from "./ui.js";
 
 const root = $("#app");
@@ -26,6 +27,8 @@ async function route() {
   try {
     if ((m = h.match(/^#\/annotate\/(\d+)\/(\d+)/))) {
       cleanup = await renderEditor(root, Number(m[1]), Number(m[2]), nav);
+    } else if ((m = h.match(/^#\/insights\/(\d+)/))) {
+      cleanup = await renderInsights(root, Number(m[1]));
     } else if ((m = h.match(/^#\/project\/(\d+)/))) {
       cleanup = await renderProject(Number(m[1]));
     } else {
@@ -52,7 +55,7 @@ async function renderProjects() {
     <form class="card hidden" id="new-form" style="margin-bottom:16px">
       <h2>New project</h2>
       <label class="field"><span>Name</span><input type="text" name="name" required maxlength="200" placeholder="e.g. Street scenes"></label>
-      <label class="field"><span>Classes (comma separated). COCO classes use YOLO11; any other name uses open-vocabulary YOLO-World.</span>
+      <label class="field"><span>Classes (comma separated). Any names you like. Names the pretrained YOLO11 already knows use it; every other name is found by open-vocabulary YOLO-World. For classes text can't describe, use "Find similar" in the editor.</span>
         <input type="text" name="classes" placeholder="person, car, bicycle, helmet"></label>
       <label class="field"><span>Description (optional)</span><textarea name="description" rows="2"></textarea></label>
       <div class="row"><button class="btn primary">Create</button><button type="button" class="btn ghost" id="cancel-new">Cancel</button></div>
@@ -102,6 +105,7 @@ async function renderProject(pid) {
       <div><h1 id="p-name"></h1><p id="p-desc"></p></div>
       <div class="spacer"></div>
       <button class="btn danger ghost small" id="del-project">Delete project</button>
+      <a class="btn" href="#/insights/${pid}" title="Model check (is the AI good on your images?) and dataset health">Insights</a>
       <button class="btn primary" id="annotate">Start annotating →</button>
     </div>
     <div class="dash">
@@ -439,7 +443,7 @@ async function refreshAiStatus() {
     const s = await api.aiStatus();
     el.textContent = s.gpu ? `AI: ${s.gpu}` : "AI: CPU";
     el.className = `chip ${s.gpu ? "ok" : "accent"}`;
-    el.title = `Device ${s.device}\nDetector ${s.models.detector}\nOpen-vocab ${s.models.open_vocab}\nSegmenter ${s.models.segmenter}\nLoaded: ${s.loaded.join(", ") || "none yet (load on first use)"}`;
+    el.title = `Device ${s.device}\nDetector ${s.models.detector}\nOpen-vocab ${s.models.open_vocab}\nSegmenter ${s.models.segmenter}\nFind similar ${s.models.visual_prompt}\nLoaded: ${s.loaded.join(", ") || "none yet (load on first use)"}`;
   } catch {
     el.textContent = "AI: offline";
     el.className = "chip warn";
@@ -447,6 +451,11 @@ async function refreshAiStatus() {
 }
 
 $("#help-btn").onclick = () => $("#help-dialog").showModal();
+$("#theme-btn").onclick = () => {
+  const t = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("theme", t);
+};
 window.addEventListener("keydown", (e) => {
   if (e.key === "?" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) $("#help-dialog").showModal();
 });

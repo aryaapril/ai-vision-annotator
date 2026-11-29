@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..ai import registry
-from ..ai.labels import build_label_map, to_coco
+from ..ai.labels import build_label_map, in_vocab
 from ..db import Image, Project
 from ..geometry import clip_xywh, xywh_to_xyxy
 from ..schemas import DetectRequest, DetectResponse, Suggestion
@@ -24,22 +24,34 @@ def finetuned_path(project: Project) -> str | None:
     return None
 
 
+def detector_vocab() -> list[str]:
+    """Class names of the closed-set detector, read from the model (not hard-coded)."""
+    return list(registry.detector().names.values())
+
+
+def pretrained_engine(classes: dict[int, str]) -> str:
+    """Route user classes to the pretrained models: names the closed-set detector knows ->
+    detector, every other name -> open-vocabulary detector ("hybrid" if both occur)."""
+    if not classes:
+        return "detector"
+    vocab = detector_vocab()
+    known = [c for c in classes.values() if in_vocab(c, vocab)]
+    if len(known) == len(classes):
+        return "detector"
+    if not known:
+        return "open_vocab"
+    return "hybrid"
+
+
 def resolve_engine(engine: str, project: Project, classes: dict[int, str]) -> str:
-    """auto -> fine-tuned model if present; else COCO classes -> YOLO11, others -> YOLO-World."""
+    """auto -> the project's fine-tuned model if present, else the pretrained routing."""
     if engine != "auto":
         if engine == "finetuned" and not finetuned_path(project):
             raise EngineUnavailable("this project has no fine-tuned model yet")
         return engine
     if finetuned_path(project):
         return "finetuned"
-    if not classes:
-        return "detector"
-    coco = [c for c in classes.values() if to_coco(c)]
-    if len(coco) == len(classes):
-        return "detector"
-    if not coco:
-        return "open_vocab"
-    return "hybrid"
+    return pretrained_engine(classes)
 
 
 def detect_image(project: Project, img: Image, path: str, req: DetectRequest, cache_key: str = "") -> DetectResponse:
@@ -66,6 +78,10 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
                 Suggestion(class_id=cid, label=d.label, bbox=bbox, score=round(d.score, 4), source=source)
             )
 
+    # Classes the pretrained models still have to cover (all of them unless a fine-tune runs).
+    pretrained: dict[int, str] = classes
+    engines = [engine]
+
     if engine == "finetuned":
         det = registry.finetuned(finetuned_path(project))
         lmap = build_label_map(list(det.names.values()), classes)
@@ -73,12 +89,21 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
         add(dets, lmap, "finetuned")
         models_used.append(f"finetuned/{Path(det.weights).parents[2].name}")  # .../run_<id>/train/weights/best.pt
         total_ms += ms
+        # A fine-tune only knows the classes that existed when it was trained. In auto mode,
+        # classes added later fall back to the pretrained models instead of getting nothing.
+        covered = set(lmap.values())
+        pretrained = {k: v for k, v in classes.items() if k not in covered} if req.engine == "auto" else {}
+        if pretrained:
+            engines.append(pretrained_engine(pretrained))
+        engine_pre = engines[-1] if pretrained else None
+    else:
+        engine_pre = engine
 
-    if engine in ("detector", "hybrid"):
+    if engine_pre in ("detector", "hybrid"):
         det = registry.detector()
-        if classes:
-            coco_cls = {cid: name for cid, name in classes.items() if to_coco(name)}
-            lmap = build_label_map(list(det.names.values()), coco_cls)
+        if pretrained:
+            known = {cid: name for cid, name in pretrained.items() if in_vocab(name, det.names.values())}
+            lmap = build_label_map(list(det.names.values()), known)
             dets, ms = det.predict(path, conf=req.conf, iou=req.iou, labels=list(lmap))
             add(dets, lmap, "detector")
         else:  # no classes defined yet: return everything, the UI offers "add class"
@@ -87,9 +112,12 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
         models_used.append(det.name)
         total_ms += ms
 
-    if engine in ("open_vocab", "hybrid"):
+    if engine_pre in ("open_vocab", "hybrid"):
         ov = registry.open_vocab()
-        targets = classes if engine == "open_vocab" else {k: v for k, v in classes.items() if not to_coco(v)}
+        vocab = detector_vocab() if engine_pre == "hybrid" else []
+        targets = pretrained if engine_pre == "open_vocab" else {
+            k: v for k, v in pretrained.items() if not in_vocab(v, vocab)
+        }
         dets, ms = ov.predict(path, labels=list(targets.values()), conf=req.conf, iou=req.iou)
         add(dets, {n: cid for cid, n in targets.items()}, "open_vocab")
         models_used.append(ov.name)
@@ -106,7 +134,7 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
         total_ms += ms
 
     return DetectResponse(
-        engine=engine,
+        engine="+".join(engines),
         model=" + ".join(models_used),
         device=registry.device(),
         inference_ms=round(total_ms, 1),

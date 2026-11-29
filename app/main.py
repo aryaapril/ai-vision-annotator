@@ -25,7 +25,7 @@ log = logging.getLogger("annotator")
 
 def _preload() -> None:
     for name, loader in (("detector", registry.detector), ("segmenter", registry.segmenter),
-                         ("open_vocab", registry.open_vocab)):
+                         ("open_vocab", registry.open_vocab), ("visual_prompt", registry.visual_prompt)):
         try:
             loader()
             log.info("preloaded %s", name)

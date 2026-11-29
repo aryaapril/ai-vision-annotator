@@ -28,6 +28,7 @@ PROFILES = {
         "seg_instances": 100,
         "effort_model": "yolo11s.pt",
         "finetune": {"ks": ["10", "20", "all"], "epochs": 3, "freeze": ["0", "10"]},
+        "similar": {"ks": ["1", "5"], "seeds": ["0"]},
     },
     "full": {
         "n": 500,
@@ -37,6 +38,7 @@ PROFILES = {
         "seg_instances": 1000,
         "effort_model": "yolo11x.pt",
         "finetune": {"ks": ["10", "25", "50", "100", "all"], "epochs": 50, "freeze": ["0", "10"]},
+        "similar": {"ks": ["1", "5", "10"], "seeds": ["0", "1", "2"]},
     },
 }
 
@@ -61,7 +63,7 @@ def main():
     ap.add_argument("--profile", choices=sorted(PROFILES), default="quick")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--summary-only", action="store_true")
-    ap.add_argument("--skip", nargs="*", default=[], help="detection lvis segmentation effort finetune")
+    ap.add_argument("--skip", nargs="*", default=[], help="detection lvis segmentation effort finetune similar")
     args = ap.parse_args()
     P = PROFILES[args.profile]
     n = P["n"]
@@ -72,8 +74,10 @@ def main():
         run("data: COCO", ["eval.datasets", "coco", "--n", str(n)], Path("/nonexistent"), True, log)
         if "lvis" not in args.skip:
             run("data: LVIS", ["eval.datasets", "lvis", "--n", str(n)], Path("/nonexistent"), True, log)
-        if "finetune" not in args.skip:
+        if "finetune" not in args.skip or "similar" not in args.skip:
             run("data: wildlife", ["eval.datasets", "wildlife"], Path("/nonexistent"), True, log)
+        if "similar" not in args.skip:
+            run("data: other domains", ["eval.datasets", "domains"], Path("/nonexistent"), True, log)
 
         if "detection" not in args.skip:
             for m in P["detectors"]:
@@ -121,6 +125,12 @@ def main():
                 ["eval.finetune_curve", "--dataset", "wildlife", "--epochs", str(ft["epochs"]), "--ks", *ft["ks"],
                  "--strategies", "random", "uncertainty", "--freeze", *ft["freeze"]],
                 Path("/nonexistent"), True, log)
+
+        if "similar" not in args.skip:
+            s = P["similar"]
+            run("find similar vs text prompt (4 image domains)",
+                ["eval.eval_similar", "--ks", *s["ks"], "--seeds", *s["seeds"]] + (["--force"] if args.force else []),
+                RESULTS_DIR / "similar" / "summary.json", args.force, log)
 
     write_summary("(rebuilt from existing results)" if args.summary_only else args.profile, log)
 
@@ -199,6 +209,10 @@ def write_summary(profile: str, log: list) -> None:
         parts += [f"## Fine-tuning case study (African Wildlife, {ft.get('eval_split', 'val')} split)\n",
                   "Selection strategy (random vs active learning) x backbone freezing x number of labelled images.\n",
                   md_table(rows, ["setting", "mAP50-95", *classes], {k: "{:.3f}" for k in ["mAP50-95", *classes]}), ""]
+
+    sim = R / "similar" / "summary.md"
+    if sim.exists():
+        parts += ["## " + sim.read_text().lstrip("# "), "![](similar/plot.png)\n"]
 
     us = sorted((R / "user_study").glob("*/user_study.md")) if (R / "user_study").exists() else []
     for p in us:

@@ -17,8 +17,10 @@ python -m eval.run_all --summary-only     # rebuild eval/results/summary.md from
 
 | Profile | Images | Detectors | Segmenters | Fine-tuning | Time on an A6000 |
 |---|---|---|---|---|---|
-| quick | 50 | YOLO11 n/s, YOLO-World s | MobileSAM | 3 epochs | about 15–30 min (CPU) |
-| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | 50 epochs, k = 10…all, random vs active, freeze 0/10 | about 3–4 h |
+| quick | 50 | YOLO11 n/s, YOLO-World s | MobileSAM | 3 epochs; find similar k = 1, 5 | about 15–30 min (CPU), plus find similar |
+| full | 500 | YOLO11 n/s/m/l/x, YOLO-World s/x | MobileSAM, SAM 2.1 t/b/l | 50 epochs, k = 10…all, random vs active, freeze 0/10; find similar k = 1, 5, 10 × 3 draws | about 3–4 h |
+
+Measured: the full find-similar step alone (`eval_similar.py`, 4 datasets × 9 runs) took 18 min on a laptop CPU.
 
 ## Experiments
 
@@ -65,7 +67,20 @@ baselines, against YOLO11 fine-tuned on k = 10, 25, 50, 100 and all training ima
 Finished runs are stored in `curve.json` and skipped on re-runs. The script produces `learning_curve.png` and
 per-class AP.
 
-### 5. User study, real effort: `analyze_user_study.py`
+### 5. Other image domains, find similar vs. text prompt: `eval_similar.py`
+Tests the "any image domain, new classes" requirement on four held-out sets: **African Wildlife** (animals),
+**brain-tumor** (MRI), **signature** (scanned documents) and **medical-pills** (product photos).
+`python -m eval.datasets domains` downloads the last three (Ultralytics, AGPL-3.0).
+* **Text prompt:** YOLO-World with the class name. This is what the app does for a class name it has no model
+  for, and it needs zero labels.
+* **Find similar:** the app's `VisualPromptDetector` (YOLOE). It uses the ground-truth boxes of *k* = 1, 5 and
+  10 random **train** images per class as examples, and is evaluated on the unseen val/test split. There's no
+  training at any point. Each *k* is repeated with 3 random draws (mean ± std).
+
+It writes `similar/summary.md`, `similar/plot.png`, and per dataset `metrics.json` (every run, with the reference
+images used) and `failures/` (k = 5).
+
+### 6. User study, real effort: `analyze_user_study.py`
 See the protocol below. The input is the CSV from the project page (*Download session log*) or the SQLite
 database directly.
 
@@ -106,7 +121,7 @@ uv pip install -r requirements.txt
 # Servers without a display (error "libGL.so.1: cannot open shared object file"):
 uv pip uninstall opencv-python && uv pip install --reinstall opencv-python-headless==5.1.0.95
 python scripts/download_weights.py --set all
-python -m pytest -q                    # expect: 19 passed
+python -m pytest -q                    # expect: all passed
 setsid nohup python -u -m eval.run_all --profile full > eval_full.log 2>&1 &   # start it ONCE
 grep -E "^=== |^--- " eval_full.log    # progress: steps started / finished
 ```

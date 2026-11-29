@@ -1,15 +1,39 @@
 # AI-Assisted Image Annotation Platform
 
 A web application that makes labelling images faster by letting computer-vision models propose the labels, so the
-annotator only reviews and corrects them. It works for **any image and any object class**: class names that COCO
-knows are detected with **YOLO11**, any other name is detected with the open-vocabulary detector **YOLO-World**,
-and **SAM** turns a single click into a precise polygon. After a few verified images, the detector can be
-**fine-tuned inside the app** on the user's own labels. Annotations are exported as **COCO, YOLO, YOLO-seg or
-Pascal VOC**, together with the images.
+annotator only reviews and corrects them. It works for **any image domain and any user-defined class**. No label
+set is hard-coded: class names that the pretrained **YOLO11** already knows (read from the model at runtime) are
+detected with it, and any other name is detected with the open-vocabulary detector **YOLO-World**. When a class
+can't be described in words (a tumour on an MRI, a signature on a scan, a defect on a part), **Find similar** uses
+the user's own boxes as the prompt (**YOLOE** visual prompts). One labelled example is enough, and every further
+labelled image improves it, without training. **SAM** turns a single click into a precise polygon. After a few
+verified images, the detector can be **fine-tuned inside the app** on the user's own labels. Annotations are
+exported as **COCO, YOLO, YOLO-seg or Pascal VOC**, together with the images.
 
-| Auto-labelling (YOLO11 + YOLO-World) | Click-to-segment (SAM) | Project page with effort statistics |
+**Insights** answers "is the AI good or bad on *my* images?" It scores every AI engine against the images the user
+has verified (AP50, precision, recall, F1, recommended confidence threshold, time saved, a plain verdict, the
+hardest images) and checks the dataset's health before export (class balance, box sizes, unreviewed suggestions).
+
+| Auto-labelling (YOLO11 + YOLO-World) | Find similar: one example on another image → all players | Click-to-segment (SAM) |
 |---|---|---|
-| ![](docs/images/editor_autolabel.png) | ![](docs/images/editor_sam.png) | ![](docs/images/dashboard.png) |
+| ![](docs/images/editor_autolabel.png) | ![](docs/images/editor_find_similar.png) | ![](docs/images/editor_sam.png) |
+
+| Insights: model check on scanned documents | Insights: dataset health | Light theme |
+|---|---|---|
+| ![](docs/images/insights_model_check.png) | ![](docs/images/insights_health.png) | ![](docs/images/insights_light.png) |
+
+## Key results
+
+| Image domain (held-out images, no training) | Text prompt (YOLO-World) mAP50 | Find similar, 1 labelled image/class | 10 labelled images/class |
+|---|---|---|---|
+| Animals (African Wildlife) | 0.540 | 0.531 ± 0.047 | **0.671** ± 0.027 |
+| Medical, MRI (Brain Tumor) | 0.000 | **0.634** ± 0.043 | **0.691** ± 0.003 |
+| Documents (Signature) | 0.000 | **0.351** ± 0.112 | **0.543** ± 0.016 |
+| Products (Medical Pills) | 0.731 | **0.788** ± 0.039 | **0.796** ± 0.009 |
+
+CPU models (YOLO-World v2-s, YOLOE-11s); mean ± std over 3 random draws of the example images. All other results
+(COCO / LVIS mAP, SAM clicks, simulated effort, fine-tuning curves) are in
+[`eval/results/summary.md`](eval/results/summary.md).
 
 ## Links
 
@@ -26,8 +50,8 @@ Pascal VOC**, together with the images.
 |---|---|
 | `app/main.py` | FastAPI application, serves the API and the frontend |
 | `app/routers/` | REST endpoints: projects and export, images and annotations, AI, statistics |
-| `app/ai/` | Model wrappers (detector, open-vocabulary detector, SAM), model registry, class-name mapping |
-| `app/services/` | Detection engine routing, active-learning ranking, exporters (COCO / YOLO / VOC), background fine-tuning worker |
+| `app/ai/` | Model wrappers (detector, open-vocabulary detector, visual-prompt detector, SAM), model registry, class-name matching |
+| `app/services/` | Detection engine routing, find-similar example collection, active-learning ranking, exporters (COCO / YOLO / VOC), background fine-tuning worker |
 | `app/db.py`, `app/schemas.py` | SQLite schema (SQLAlchemy) and API models (Pydantic) |
 | `frontend/` | Single-page app in plain JavaScript: canvas editor, review workflow, effort tracker |
 | `eval/` | Reproducible evaluation: datasets, detection, segmentation, effort, fine-tuning, user study |
@@ -54,38 +78,61 @@ persist in the Docker volume `annotator-data`.
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 ```
 
-**Without Docker:**
+**On the SRH Data Lab (JupyterLab, GPU, no Docker needed):** open a Terminal in the repo folder:
+
+```bash
+python -m venv .venv && source .venv/bin/activate        # or: uv venv --python 3.12 .venv
+pip install torch==2.15.0 torchvision==0.29.2            # CUDA build from PyPI
+pip install -r requirements.txt
+pip uninstall -y opencv-python && pip install opencv-python-headless==5.1.0.95   # servers without a display
+python scripts/download_weights.py --set gpu
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open it through JupyterLab's proxy: `https://compute.data-lab.site/user/<your-user>/proxy/8000/` (the trailing
+slash matters).
+
+**Without Docker (any machine):**
 
 ```bash
 python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu   # or a CUDA build
 pip install -r requirements.txt
 uvicorn app.main:app                                     # http://localhost:8000
-pytest                                                   # 26 tests
+pytest                                                   # API, exports, geometry, real-model tests
 ```
 
 **Accounts / API keys:** none. All models run locally.
 
 Optional environment variables: `DEVICE` (`auto`/`cpu`/`cuda`), `DETECTOR_MODEL`, `OPEN_VOCAB_MODEL`,
-`SEGMENTER_MODEL` (default `auto`: large models on GPU, small ones on CPU), `PRELOAD_MODELS`, `DATA_DIR`, `PORT`.
+`SEGMENTER_MODEL`, `VISUAL_PROMPT_MODEL` (default `auto`: large models on GPU, small ones on CPU),
+`PRELOAD_MODELS`, `DATA_DIR`, `PORT`.
 
 ## Run the prototype
 
-1. **Create a project** and type the class names you need, e.g. `person, bicycle, traffic cone, graffiti`.
+1. **Create a project** and type any class names you need, e.g. `person, bicycle, traffic cone, graffiti`, or
+   `tumor`, `signature`, `scratch`. Classes can be added, renamed and recoloured at any time.
 2. **Upload** images (files or a `.zip`). EXIF orientation is applied, so labels match what is displayed.
 3. **Annotate.** In *AI-assisted* mode each new image is auto-labelled when it opens. Suggestions appear dashed,
    with their confidence.
 4. **Review:** `Tab` jumps to the next suggestion, `A` accepts, `Del` rejects, `1`–`9` change the class, and
    dragging the handles corrects a box. The confidence slider hides uncertain suggestions.
-5. **Segment:** `S` opens the smart tool. Click an object (right-click excludes an area), then press `Enter`. `M`
+5. **Find similar:** draw (or select) one box of a class and press `G`. Every object that looks like it is
+   suggested, using your boxes on this image *and* the verified boxes of your other labelled images of that class.
+   This works when the class name means nothing to a text model.
+6. **Segment:** `S` opens the smart tool. Click an object (right-click excludes an area), then press `Enter`. `M`
    converts a selected box into a mask.
-6. `Ctrl+Enter` marks the image done and opens the next one. Everything autosaves, and `Ctrl+Z` undoes.
-7. **Fine-tune** (optional): with 8 or more images marked done, *Start fine-tuning* on the project page trains
-   YOLO11 on your labels. The project then uses that model automatically.
-8. **Active learning** (optional): under *Labelling order*, choose *Most informative first* and press *Rank images
+7. `Ctrl+Enter` marks the image done and opens the next one. Everything autosaves, and `Ctrl+Z` undoes.
+8. **Fine-tune** (optional): with 8 or more images marked done, *Start fine-tuning* on the project page trains
+   YOLO11 on your labels. The project then uses that model automatically. Classes added after the fine-tuning
+   still get suggestions from the pretrained models.
+9. **Active learning** (optional): under *Labelling order*, choose *Most informative first* and press *Rank images
    now*. The images the model is least sure about are then offered first, and they are re-ranked after every
    fine-tuning.
-9. **Export** COCO / YOLO / YOLO-seg / VOC as a zip with the images.
+10. **Insights** (project page → *Insights*): *Run check* scores the AI on your verified images and tells you
+    whether to trust it, which classes are weak and where to set the confidence slider. *Dataset health* lists
+    what to fix before exporting.
+11. **Export** COCO / YOLO / YOLO-seg / VOC as a zip with the images.
 
 | Editor tool | Key | Purpose |
 |---|---|---|
@@ -94,6 +141,7 @@ Optional environment variables: `DEVICE` (`auto`/`cpu`/`cuda`), `DETECTOR_MODEL`
 | Polygon | `P` | draw a polygon point by point |
 | Smart segment | `S` | SAM: click / box prompt → polygon |
 | Auto-label | `D` | run the detector on the current image |
+| Find similar | `G` | YOLOE: your example boxes → all similar objects |
 
 Press `?` in the app for all shortcuts. The interactive API documentation is at http://localhost:8000/docs.
 
@@ -102,12 +150,14 @@ Press `?` in the app for all shortcuts. The interactive API documentation is at 
 All numbers in the report come from `eval/`. Each script uses the same model classes as the app.
 
 1. `python -m eval.run_all --profile full` downloads the datasets (COCO val2017 and LVIS v1 subsets, African
-   Wildlife) and runs every experiment. It takes about 2–3 h on DataLab (one A6000). Finished steps are skipped on
+   Wildlife, Brain Tumor, Signature, Medical Pills) and runs every experiment. It takes about 2–3 h on DataLab (one A6000). Finished steps are skipped on
    re-runs.
 2. The tables are compiled into `eval/results/summary.md`, and plots and failure cases into
    `eval/results/**/`.
 3. User study: label your own photos alternating *Manual* and *AI-assisted* mode, download the session log from
    the project page, then run `python -m eval.analyze_user_study --csv <log>.csv`.
+
+The report is `docs/report.md` (source) → `python scripts/build_report.py` → `docs/report.docx`.
 
 `python -m eval.run_all --profile quick` is a 50-image CPU sanity check. Details and the study protocol are in
 [eval/README.md](eval/README.md).
@@ -116,19 +166,23 @@ All numbers in the report come from `eval/`. Each script uses the same model cla
 
 | Step | Choice |
 |---|---|
-| Architecture | Single container: FastAPI + SQLite backend; plain-JavaScript canvas frontend (no build step). Models are loaded once per process and called from the API, not from separate scripts |
-| Closed-set detection | YOLO11 pretrained on COCO (`yolo11x` on GPU, `yolo11s` on CPU) for class names that map to the 80 COCO classes, with synonyms (people → person, sofa → couch) |
-| Open-vocabulary detection | YOLO-World v2 (CLIP text encoder): the project's class names are the text prompts, so any class can be pre-labelled without training |
-| Engine routing | `auto`: a fine-tuned project model if one exists; otherwise COCO classes → YOLO11 and all other classes → YOLO-World, merged ("hybrid") |
+| Architecture | Single container: FastAPI + SQLite backend; plain-JavaScript canvas frontend (no build step; hand-written SVG charts; light and dark theme). Models are loaded once per process and called from the API, not from separate scripts |
+| User-defined labels | Each project has its own class list (add / rename / recolour at any time). No label set is hard-coded: a class is routed to YOLO11 only if its name matches one of the model's own class names (read from `model.names` at runtime, ignoring case, separators and a plural "s"); every other name goes to YOLO-World |
+| Closed-set detection | YOLO11 pretrained on COCO (`yolo11x` on GPU, `yolo11s` on CPU), used for the user classes it already knows |
+| Open-vocabulary detection | YOLO-World v2 (CLIP text encoder): the project's class names are the text prompts, so any nameable class can be pre-labelled without training |
+| Find similar (visual prompts) | YOLOE (`yoloe-11l-seg` GPU / `yoloe-11s-seg` CPU). The user's verified boxes (current image + up to 8 other labelled images) are encoded into one prototype embedding per class (mean of per-image visual-prompt embeddings), which replaces the class embeddings for one forward pass. This covers classes that text can't describe and other image domains, with one example and no training. Only accepted boxes are used, so AI errors can't reinforce themselves |
+| Engine routing | `auto`: the project's fine-tuned model if one exists, with classes it doesn't know (added later) falling back to the pretrained models; otherwise known classes → YOLO11 and all other classes → YOLO-World, merged ("hybrid") |
 | Segmentation | SAM 2.1-L (GPU) / MobileSAM (CPU) with click and box prompts. The image embedding is computed once per image (pre-computed when the image opens) and cached, so each click only runs the decoder |
 | Single-click ambiguity | Among SAM's 3 candidates, the largest mask within 0.05 of the best score is chosen (whole object rather than a part); evaluated against plain argmax |
 | Review workflow | Suggestions are stored as `pending` until a human accepts them; a confidence slider and `Tab` review order (most confident first); unreviewed suggestions are excluded from exports |
 | Fine-tuning | Transfer learning of COCO-pretrained YOLO11 on the images marked done (deterministic 80/20 split) in a background thread; the best checkpoint is activated for the project |
 | Few-shot rule | With fewer than 50 labelled images, the pretrained backbone (layers 0–9) is frozen and only neck and head are trained, which reduces overfitting; chosen by a freeze ablation (0 vs 10 layers) over 10–1,052 images |
 | Active learning | Uncertainty sampling: each unlabelled image is scored by the summed binary entropy of the current model's detection confidences (≥ 0.1); the most uncertain images are labelled first and re-ranked after each fine-tuning. Evaluated against random selection at 10 / 25 / 50 / 100 labelled images |
+| Model check (in-app validation) | The images marked *done* are ground truth; the chosen engine labels them again and is scored (class-aware greedy matching at IoU ≥ 0.5; AP50 with all-point interpolation; P/R/F1 over thresholds 0.05–0.95; F1-optimal threshold recommended; effort with the simulation's per-action costs). No leakage: find similar is leave-one-out, and a fine-tuned model is scored only on its validation split |
+| Dataset health | Class balance, box size relative to the image, objects per image, label provenance (hand vs. AI), warnings (imbalance ≥ 10×, classes with < 10 objects, unreviewed suggestions, boxes < 4 px, unlabelled images) |
 | Export | COCO JSON (boxes + polygons), YOLO detect, YOLO segment, Pascal VOC, always zipped with the images |
 | Effort logging | Per image visit: active time (idle > 30 s and hidden tabs excluded), clicks, keystrokes, created / edited / deleted objects, AI suggestions accepted / rejected, separately for *Manual* and *AI-assisted* mode |
-| Evaluation | Detection mAP (pycocotools) on COCO val2017 and LVIS v1 (federated, rare / common / frequent); SAM mIoU and NoC@85/90 against a manual-polygon baseline; simulated annotator effort; fine-tuning learning curves (random vs active selection, frozen vs full backbone); user study with bootstrap CIs and a permutation test; failure cases rendered for each experiment |
+| Evaluation | Detection mAP (pycocotools) on COCO val2017 and LVIS v1 (federated, rare / common / frequent); SAM mIoU and NoC@85/90 against a manual-polygon baseline; simulated annotator effort; fine-tuning learning curves (random vs active selection, frozen vs full backbone); find similar vs text prompt on four image domains (animals, MRI, documents, products); user study with bootstrap CIs and a permutation test; failure cases rendered for each experiment |
 
 ## Models and references
 
@@ -136,12 +190,13 @@ All numbers in the report come from `eval/`. Each script uses the same model cla
 |---|---|---|
 | Closed-set detector | YOLO11 | Jocher & Qiu, *Ultralytics YOLO11*, 2024 |
 | Open-vocabulary detector | YOLO-World v2 | Cheng et al., *YOLO-World: Real-Time Open-Vocabulary Object Detection*, CVPR 2024 |
+| Visual-prompt detector (find similar) | YOLOE-11 seg | Wang et al., *YOLOE: Real-Time Seeing Anything*, ICCV 2025 |
 | Text encoder | CLIP ViT-B/32 | Radford et al., *Learning Transferable Visual Models From Natural Language Supervision*, ICML 2021 |
 | Segmentation | SAM 2.1 / MobileSAM | Ravi et al., *SAM 2*, 2024; Zhang et al., *Faster Segment Anything*, 2023; Kirillov et al., *Segment Anything*, ICCV 2023 |
 
 Libraries: Ultralytics, PyTorch, FastAPI, SQLAlchemy, Pydantic, OpenCV, NumPy, Pillow, pycocotools, matplotlib.
-Evaluation datasets: COCO 2017 (Lin et al., ECCV 2014), LVIS v1 (Gupta et al., CVPR 2019), African Wildlife
-(Ultralytics). No existing annotation tool is used or wrapped. The editor, API, exporters and evaluation are
+Evaluation datasets: COCO 2017 (Lin et al., ECCV 2014), LVIS v1 (Gupta et al., CVPR 2019); African Wildlife,
+Brain Tumor, Signature and Medical Pills (Ultralytics, AGPL-3.0). No existing annotation tool is used or wrapped. The editor, API, exporters and evaluation are
 written for this project.
 
 ## Limitations
@@ -149,7 +204,11 @@ written for this project.
 * Single-user design: no accounts or concurrent editing; SQLite and a single process suit one annotator.
 * One SAM click can still return a part of an object in cluttered scenes. More clicks or a box prompt fix it.
 * Fine-tuning on CPU is slow (minutes per epoch); a GPU is recommended for that feature.
-* Open-vocabulary detection is weaker for rare and abstract class names (see APr in the results).
+* Open-vocabulary detection is weaker for rare and abstract class names (see APr in the results), and fails
+  completely outside everyday photos (signatures on documents: mAP50 0.0). Find similar covers that case but
+  needs at least one labelled example per class.
+* Find similar compares appearance, not meaning: it confuses classes that look alike, and a single unusual
+  example gives a narrow prototype. Labelling a few more varied images fixes this.
 
 ## License
 
