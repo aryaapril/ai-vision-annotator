@@ -6,8 +6,8 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, Response
 from PIL import Image as PILImage
 from PIL import ImageOps, UnidentifiedImageError
 from sqlalchemy import func, select
@@ -171,22 +171,35 @@ def delete_image(image_id: int, db: Session = Depends(get_session)):
     db.commit()
 
 
+def _cached_file(request: Request, path: Path, etag: str) -> Response:
+    """Serve an image so the browser must revalidate it every time.
+
+    SQLite reuses the ids of deleted rows, so after a project is deleted a new image can get the same URL
+    (/api/images/<id>/file) as an old one. A time-based cache would then show the old picture. The ETag is the
+    image's unique stored file name, so an unchanged image costs only a 304, and a reused id never shows the
+    wrong picture."""
+    headers = {"Cache-Control": "private, no-cache", "ETag": etag}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return FileResponse(path, headers=headers)
+
+
 @router.get("/images/{image_id}/file")
-def image_file(image_id: int, db: Session = Depends(get_session)):
+def image_file(image_id: int, request: Request, db: Session = Depends(get_session)):
     img = get_image_or_404(db, image_id)
     path = image_path(img)
     if not path.exists():
         raise HTTPException(404, "image file missing on disk")
-    return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+    return _cached_file(request, path, f'"{Path(img.filename).stem}"')
 
 
 @router.get("/images/{image_id}/thumb")
-def image_thumb(image_id: int, db: Session = Depends(get_session)):
+def image_thumb(image_id: int, request: Request, db: Session = Depends(get_session)):
     img = get_image_or_404(db, image_id)
     path = thumb_path(img)
     if not path.exists():
         path = image_path(img)
-    return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+    return _cached_file(request, path, f'"t-{Path(img.filename).stem}"')
 
 
 # ---------------------------------------------------------------- annotations

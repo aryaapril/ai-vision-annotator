@@ -181,3 +181,22 @@ def test_access_key_protects_every_request(client):
         object.__setattr__(settings, "access_key", "")
         client.cookies.clear()
     assert client.get("/api/projects").status_code == 200
+
+
+def test_reused_image_id_never_shows_old_picture(client):
+    """SQLite reuses the id of a deleted image. The browser must not show the old cached picture for it."""
+    a = client.post("/api/projects", json={"name": "Old", "classes": ["x"]}).json()
+    old = upload(client, a["id"], [("a.jpg", make_image(color=(255, 0, 0)), "image/jpeg")]).json()["created"][0]
+    r = client.get(f"/api/images/{old['id']}/file")
+    etag = r.headers["etag"]
+    assert "no-cache" in r.headers["cache-control"] and "max-age" not in r.headers["cache-control"]
+    assert client.get(f"/api/images/{old['id']}/file", headers={"If-None-Match": etag}).status_code == 304
+
+    client.delete(f"/api/projects/{a['id']}")
+    b = client.post("/api/projects", json={"name": "New", "classes": ["x"]}).json()
+    new = upload(client, b["id"], [("b.jpg", make_image(color=(0, 0, 255)), "image/jpeg")]).json()["created"][0]
+    r = client.get(f"/api/images/{new['id']}/file", headers={"If-None-Match": etag})
+    assert r.status_code == 200 and r.headers["etag"] != etag  # same id or not: a new picture is re-sent
+    t = client.get(f"/api/images/{new['id']}/thumb")
+    assert t.status_code == 200 and t.headers["etag"] != r.headers["etag"]
+    client.delete(f"/api/projects/{b['id']}")
