@@ -253,6 +253,7 @@ class FinetuneRunOut(ORM):
     epochs: int
     freeze: int
     num_images: int
+    num_val: int | None = None
     progress: float
     metrics: dict
     weights_path: str | None

@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import Annotation, Image, LabelClass, Project, get_session
 from ..schemas import LabelClassIn, LabelClassOut, ProjectIn, ProjectOut, ProjectPatch
+from ..ai import registry
+from ..services import active_learning, model_check
 from ..services.export import FORMATS, build_export_zip
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -101,9 +103,18 @@ def update_project(project_id: int, body: ProjectPatch, db: Session = Depends(ge
 @router.delete("/{project_id}", status_code=204)
 def delete_project(project_id: int, db: Session = Depends(get_session)):
     project = get_project_or_404(db, project_id)
+    if any(r.status in ("queued", "running") for r in project.finetune_runs):
+        raise HTTPException(409, "this project's model is still training; delete it when training has finished")
     db.delete(project)
     db.commit()
+    # Everything stored for the project goes too. SQLite can give a deleted id to a new project, which must
+    # never inherit old fine-tuning runs (their training folders), model-check results or cached models.
     shutil.rmtree(settings.projects_dir / str(project_id), ignore_errors=True)
+    ft_dir = settings.finetune_dir / f"project_{project_id}"
+    registry.forget_finetuned(ft_dir)
+    shutil.rmtree(ft_dir, ignore_errors=True)
+    model_check.forget(project_id)
+    active_learning.forget(project_id)
 
 
 # ---------------------------------------------------------------- classes

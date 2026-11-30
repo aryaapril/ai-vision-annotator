@@ -247,6 +247,13 @@ def status(project_id: int) -> dict:
     return job
 
 
+def forget(project_id: int) -> None:
+    """Drop a deleted project's stored result and job state."""
+    with _lock:
+        _jobs.pop(project_id, None)
+    _store(project_id).unlink(missing_ok=True)
+
+
 class CheckError(RuntimeError):
     pass
 

@@ -8,6 +8,7 @@ open-vocabulary class list or the cached SAM image embedding).
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -90,15 +91,26 @@ def get_or_create(key: str, factory: Callable[[], T]) -> T:
 
 
 def get_finetuned(path: str, factory: Callable[[], T]) -> T:
+    # Keyed by path *and* file version: a retrained or new model at the same path is never served from cache.
+    st = os.stat(path)
+    key = f"{path}|{st.st_mtime_ns}|{st.st_size}"
     with _lock:
-        if path in _finetuned:
-            _finetuned.move_to_end(path)
-            return _finetuned[path]  # type: ignore[return-value]
+        if key in _finetuned:
+            _finetuned.move_to_end(key)
+            return _finetuned[key]  # type: ignore[return-value]
         inst = factory()
-        _finetuned[path] = inst
+        _finetuned[key] = inst
         while len(_finetuned) > _MAX_FINETUNED:
             _finetuned.popitem(last=False)
         return inst
+
+
+def forget_finetuned(folder) -> None:
+    """Unload cached fine-tuned models stored under `folder` (a deleted project's runs)."""
+    prefix = str(Path(folder))
+    with _lock:
+        for key in [k for k in _finetuned if k.split("|")[0].startswith(prefix)]:
+            del _finetuned[key]
 
 
 def loaded() -> list[str]:

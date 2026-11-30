@@ -146,6 +146,9 @@ def start(db: Session, project: Project, req: FinetuneRequest) -> FinetuneRun:
     db.add(run)
     db.commit()
     run_dir = settings.finetune_dir / f"project_{project.id}" / f"run_{run.id}"
+    # A run always starts from an empty folder: a leftover folder with this name (from a deleted project whose
+    # ids SQLite reused) would otherwise add its images and labels to this training set.
+    shutil.rmtree(run_dir, ignore_errors=True)
     try:
         yaml, n = build_dataset(project, run_dir / "dataset")
     except FinetuneError as e:
@@ -192,7 +195,7 @@ def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epo
         r = db.get(FinetuneRun, run_id)
         r.epochs = hp["epochs"]
         db.commit()
-        model.train(
+        res = model.train(
             data=yaml,
             imgsz=imgsz,
             device=registry.device(),
@@ -211,6 +214,11 @@ def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epo
         if not best.exists():
             raise RuntimeError("training finished but best.pt was not written")
         run = db.get(FinetuneRun, run_id)
+        # The per-epoch callback leaves the LAST epoch's scores; the model kept is best.pt, which Ultralytics
+        # validates once more at the end. Store those scores, so the UI shows the score of the model in use.
+        final = res if isinstance(res, dict) else getattr(res, "results_dict", None)
+        if final:
+            run.metrics = {k: round(float(v), 4) for k, v in final.items()}
         run.status, run.progress = "done", 1.0
         run.weights_path = str(best)
         run.message = "fine-tuned model activated for this project; images re-ranked"

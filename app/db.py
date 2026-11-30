@@ -39,6 +39,7 @@ class Base(DeclarativeBase):
 
 class Project(Base):
     __tablename__ = "projects"
+    __table_args__ = {"sqlite_autoincrement": True}  # never reuse ids of deleted rows (new databases)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
@@ -71,6 +72,7 @@ class LabelClass(Base):
 
 class Image(Base):
     __tablename__ = "images"
+    __table_args__ = {"sqlite_autoincrement": True}  # never reuse ids of deleted rows (new databases)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -145,6 +147,7 @@ class AnnotationSession(Base):
 
 class FinetuneRun(Base):
     __tablename__ = "finetune_runs"
+    __table_args__ = {"sqlite_autoincrement": True}  # never reuse ids of deleted rows (new databases)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -162,6 +165,12 @@ class FinetuneRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     project: Mapped[Project] = relationship(back_populates="finetune_runs")
+
+    @property
+    def num_val(self) -> int | None:
+        """Images in this run's validation split (the score shown in the UI is computed on these only)."""
+        d = settings.finetune_dir / f"project_{self.project_id}" / f"run_{self.id}" / "dataset" / "images" / "val"
+        return sum(1 for _ in d.iterdir()) if d.is_dir() else None
 
 
 # --------------------------------------------------------------------------- engine

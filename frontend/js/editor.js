@@ -480,6 +480,11 @@ export async function renderEditor(root, pid, iid, nav) {
     $("#canvas-wrap", root).classList.add("loading");
     canvas.setImage(null);
     canvas.cancel();
+    // Never show (or let a key press edit and auto-save) the previous image's objects while this one loads.
+    anns = [];
+    canvas.setAnnotations(anns);
+    dirty = false;
+    renderAnnList();
     undo = []; redo = [];
     renderHeader();
     renderAlsoSeen({});

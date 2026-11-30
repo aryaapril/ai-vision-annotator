@@ -57,6 +57,12 @@ _jobs: dict[int, dict] = {}
 _lock = threading.Lock()
 
 
+def forget(project_id: int) -> None:
+    """Drop a deleted project's ranking job state."""
+    with _lock:
+        _jobs.pop(project_id, None)
+
+
 def status(project_id: int) -> dict:
     with _lock:
         return dict(_jobs.get(project_id, {"status": "idle"}))

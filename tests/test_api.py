@@ -251,3 +251,29 @@ def test_find_similar_examples_per_class(client, project):
         assert len(reference_images(db, p, target.id, {person}, limit=8)) == 2
     finally:
         db.close()
+
+
+def test_deleting_a_project_removes_everything_it_stored(client):
+    """A new project may get a deleted project's id (SQLite): it must not inherit old fine-tuning folders,
+    model-check results or cached models."""
+    from app.ai import registry
+    from app.config import settings
+    from app.services import model_check
+
+    p = client.post("/api/projects", json={"name": "Gone", "classes": ["x"]}).json()
+    run = settings.finetune_dir / f"project_{p['id']}" / "run_1" / "dataset" / "images" / "train"
+    run.mkdir(parents=True)
+    (run / "old.jpg").write_bytes(b"")
+    model_check._store(p["id"]).write_text('{"auto": {}}', encoding="utf-8")
+    weights = settings.finetune_dir / f"project_{p['id']}" / "run_1" / "best.pt"
+    weights.write_bytes(b"v1")
+    calls = []
+    registry.get_finetuned(str(weights), lambda: calls.append(1) or "model-v1")
+    assert registry.get_finetuned(str(weights), lambda: "never") == "model-v1"  # cached while unchanged
+
+    assert client.delete(f"/api/projects/{p['id']}").status_code == 204
+    assert not (settings.finetune_dir / f"project_{p['id']}").exists()
+    assert model_check.results(p["id"]) == {}
+    weights.parent.mkdir(parents=True)
+    weights.write_bytes(b"v2 new")  # a new model at the same path is loaded, not served from cache
+    assert registry.get_finetuned(str(weights), lambda: "model-v2") == "model-v2"

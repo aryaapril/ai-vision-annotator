@@ -407,7 +407,9 @@ async function renderProject(pid) {
     const running = ftRuns.find((r) => r.status === "running" || r.status === "queued");
     const active = project.detector_weights ? ftRuns.find((r) => r.weights_path === project.detector_weights) : null;
     const val = (r) => (r && r.metrics["metrics/mAP50(B)"] != null
-      ? `validation mAP50 <b>${(r.metrics["metrics/mAP50(B)"] * 100).toFixed(1)}%</b> (on its held-out 20% of the done images)` : "");
+      ? `validation mAP50 <b>${(r.metrics["metrics/mAP50(B)"] * 100).toFixed(1)}%</b> (on ${r.num_val != null
+          ? `${r.num_val} held-out image${r.num_val === 1 ? "" : "s"}` : "its held-out 20% of the done images"}${r.status === "done" ? ", best epoch" : ""})${
+          r.num_val != null && r.num_val < 5 ? ` <span class="warn-text">— too few images to judge; use Insights after labelling more</span>` : ""}` : "");
     let html;
     if (running) {
       const ep = Math.min(running.epochs, Math.round(running.progress * running.epochs));
