@@ -43,6 +43,8 @@ draws of the example images (± std in the report, §5.4).
 
 Other results on an RTX A6000:
 * **Effort, simulated:** YOLO11x suggestions save **48 %** of box-labelling time on COCO (1.93× faster).
+* **Effort, measured (user study, 20 photos, one annotator):** AI-assisted labelling took **2.1 s instead of 8.8 s per
+  object** (4.1× faster, 4.6× fewer clicks, p < 0.001; `eval/results/user_study/`).
 * **Segmentation:** SAM 2.1-L reaches 85 % IoU in 3.7 clicks, against at least 8.4 polygon vertices by hand.
 * **Detection:** YOLO11x reaches 0.538 mAP50-95 on COCO; YOLO-World reaches 0.288 on LVIS's 1,203 classes, where
   YOLO11x reaches 0.087.
@@ -69,6 +71,7 @@ Everything is in [`eval/results/summary.md`](eval/results/summary.md).
 | `app/db.py`, `app/schemas.py` | SQLite schema (SQLAlchemy) and API models (Pydantic) |
 | `frontend/` | Single-page app in plain JavaScript: canvas editor, review workflow, effort tracker |
 | `eval/` | Reproducible evaluation: datasets, detection, segmentation, effort, fine-tuning, user study |
+| `dataset/` | Exported dataset (deliverable 4): `study_coco.zip`, COCO JSON + images, labelled in this app |
 | `eval/results/` | Evaluation outputs (tables, plots, failure cases) used in the report |
 | `tests/` | pytest suite: API, exports, geometry and end-to-end tests with the real models |
 | `scripts/download_weights.py` | Downloads the model weights (used by the Docker build) |

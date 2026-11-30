@@ -1,0 +1,43 @@
+{
+  "manual": {
+    "images": 6,
+    "objects": 49,
+    "s_per_obj_pooled": 8.774530612244899,
+    "s_per_obj_mean": 10.079517676767678,
+    "s_per_obj_ci95": [
+      6.8963648989899005,
+      14.024919097222213
+    ],
+    "s_per_img_median": 78.281,
+    "clicks_per_obj": 1.8571428571428572,
+    "clicks_per_obj_ci95": [
+      1.552462121212121,
+      2.3713068181818175
+    ],
+    "ai_acceptance": null,
+    "ai_rejection": null
+  },
+  "assisted": {
+    "images": 12,
+    "objects": 137,
+    "s_per_obj_pooled": 2.1226934306569345,
+    "s_per_obj_mean": 2.700360955293213,
+    "s_per_obj_ci95": [
+      1.5435526432334092,
+      4.16113744107744
+    ],
+    "s_per_img_median": 14.488,
+    "clicks_per_obj": 0.40145985401459855,
+    "clicks_per_obj_ci95": [
+      0.24198659203699527,
+      0.7962421464437593
+    ],
+    "ai_acceptance": 0.4192546583850932,
+    "ai_rejection": 0.003105590062111801
+  },
+  "speedup_time": 4.133677753706216,
+  "time_saved_pct": 75.80846743306468,
+  "click_reduction": 4.625974025974026,
+  "p_value_time_per_obj": 0.0006999300069993001,
+  "p_value_clicks_per_obj": 0.0004999500049995
+}

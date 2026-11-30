@@ -21,3 +21,4 @@ eval/results/routing/*/raw_detections.json
 # screen recordings (large; the demo video goes to Moodle, not git)
 video/
 *.mp4
+!dataset/study_coco.zip

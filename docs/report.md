@@ -469,15 +469,26 @@ is positive at both thresholds measured. That gap is what find similar and fine-
 classes (§5.3–5.4). The best threshold also differs between the two settings (0.15 vs 0.05), which is why the in-app
 model check (§4.6) recommends a threshold per project instead of relying on one global value.
 
-**(b) User study with the app's own effort log.** I labelled ⟨N⟩ of my own photos (⟨classes⟩), alternating blocks
-of 5 images between *Manual* and *AI-assisted* mode so practice effects hit both modes equally. Active time excludes
-idle periods > 30 s and hidden tabs. Analysis: `python -m eval.analyze_user_study` (bootstrap 95 % CIs, permutation
-test).
+**(b) User study with the app's own effort log.** I labelled 20 everyday photos (COCO val2017 images not used
+anywhere else in this report, shuffled, `test_uploads/study_20.zip`) in one project on the GPU app, in blocks of
+Manual and AI-assisted mode (images 1–3 and 13–17 manual, 4–12 and 18–20 assisted). Active time excludes idle
+periods > 30 s and hidden tabs. Counting follows `app/services/effort_log.py`: visits without a labelling action are
+ignored, visits to one image are added up, and 2 images are left out because their manual visit accepted
+suggestions made before switching modes. Analysis: `python -m eval.analyze_user_study --csv
+eval/results/user_study/sessions.csv` (bootstrap 95 % CIs, permutation test); results in `eval/results/user_study/`.
 
 | Mode | images | objects | active s / object (95 % CI) | clicks / object | AI suggestions accepted |
 |---|---|---|---|---|---|
-| Manual | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | – |
-| AI-assisted | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ | ⟨…⟩ % |
+| Manual | 6 | 49 | 8.77 (6.90–14.02) | 1.86 | – |
+| AI-assisted | 12 | 137 | 2.12 (1.54–4.16) | 0.40 | 42 % |
+
+AI assistance was **4.1× faster per object (75.8 % less time) with 4.6× fewer clicks** (permutation test p = 0.0007
+for time, 0.0005 for clicks). This is larger than the simulation's 48.2 % (§5.5a), for reasons that limit the result:
+one annotator (the author, who knows the tool); only 6 manual images; in assisted mode the classes of accepted
+suggestions were partly added from the "also in this image" hints, so the assisted images contain more objects
+per image; and the quality of the final labels was not checked against an independent ground truth, so quick
+acceptance may hide errors that a careful reviewer would fix. The simulation (no human, exact ground truth) and
+this study (real time, real clicks) therefore bracket the saving rather than pin it down.
 
 ### 5.6 Failure cases
 
@@ -516,8 +527,8 @@ yellow): `eval/results/detection/*/failures/`, `eval/results/similar/*/failures/
   text encoder's domain (documents, §5.4).
 * **CPU-only deployment** works for annotation, but fine-tuning is slow (minutes per epoch). A GPU is recommended for
   that feature.
-* **The user study** has one participant (the author), who knows the tool, so it shows the effect size rather than a
-  general result. The simulation complements it with assumption-free action counts.
+* **The user study** has one participant (the author), who knows the tool, only 6 manual images, and no independent
+  check of label quality, so it shows the effect size rather than a general result. The simulation complements it with assumption-free action counts.
 * **Evaluation data** for the other domains comes from small public sets (35–227 test images), so per-dataset
   numbers have wide uncertainty. The variation across random example draws is reported.
 * **Fine-tuning, active learning and routing are evaluated on one dataset** (African Wildlife) with one seed. The

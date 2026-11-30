@@ -6,7 +6,8 @@ eval/analyze_user_study.py, so the app and the report count effort the same way)
   objects a second time.
 * Several working visits to the same image in the same mode are merged: their time and actions add up, and
   the image's objects are the state after the last visit.
-* An image worked on in both modes cannot be attributed to either, so it is left out of the comparison.
+* An image worked on in both modes cannot be attributed to either, so it is left out of the comparison. The
+  same holds for a manual visit that accepted AI suggestions (they were made before switching to Manual).
 * Fly-bys (under 2 s of active time) and images left without objects are dropped.
 """
 from __future__ import annotations
@@ -37,6 +38,7 @@ def per_image(rows: list[dict]) -> tuple[list[dict], int]:
     for img, mode in merged:
         modes.setdefault(img, set()).add(mode)
     mixed = {img for img, ms in modes.items() if len(ms) > 1}
+    mixed |= {img for (img, mode), m in merged.items() if mode == "manual" and m["ai_accepted"] > 0}
     out = [m for (img, _), m in merged.items()
            if img not in mixed and m["final_objects"] > 0 and m["active_seconds"] >= 2]
     return out, len(mixed)

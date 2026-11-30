@@ -166,6 +166,7 @@ def test_sessions_and_stats(client, project):
     log(imgs[10], mode="assisted", active_seconds=5, ai_accepted=2, final_objects=2)  # both modes: left out
     s = client.get(f"/api/projects/{project['id']}/stats").json()
     assert s["mixed_images"] == 1
+    log(imgs[10], mode="manual", active_seconds=5, ai_accepted=1, final_objects=2)  # AI help in manual: left out
     assert (s["manual"]["images"], s["manual"]["objects"], s["manual"]["sessions"]) == (5, 20, 6)
     assert s["manual"]["seconds_per_object"] == 15
     assert s["assisted"]["seconds_per_object"] == 5
