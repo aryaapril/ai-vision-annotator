@@ -5,6 +5,7 @@ ranking job, so both see exactly the same suggestions.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from ..ai import registry
@@ -54,6 +55,17 @@ def finetuned_path(project: Project) -> str | None:
     if project.detector_weights and Path(project.detector_weights).exists():
         return project.detector_weights
     return None
+
+
+def trained_class_names(weights: str) -> set[str] | None:
+    """Names of the classes a fine-tune had at least one training object for. None for runs made before this
+    was recorded (then every class of the model counts as trained)."""
+    from .finetune import TRAIN_COUNTS_FILE
+
+    f = Path(weights).parents[2] / TRAIN_COUNTS_FILE  # .../run_<id>/train/weights/best.pt
+    if not f.exists():
+        return None
+    return {name for name, n in json.loads(f.read_text(encoding="utf-8")).items() if n > 0}
 
 
 def detector_vocab() -> list[str]:
@@ -117,12 +129,15 @@ def detect_image(project: Project, img: Image, path: str, req: DetectRequest, ca
     if engine == "finetuned":
         det = registry.finetuned(finetuned_path(project))
         lmap = build_label_map(list(det.names.values()), classes)
+        trained = trained_class_names(det.weights)
+        if trained is not None:  # a class without training objects is never predicted: leave it to the fallback
+            lmap = {label: cid for label, cid in lmap.items() if label in trained}
         dets, ms = det.predict(path, conf=req.conf, iou=req.iou, labels=list(lmap) or None)
         add(dets, lmap, "finetuned")
         models_used.append(f"finetuned/{Path(det.weights).parents[2].name}")  # .../run_<id>/train/weights/best.pt
         total_ms += ms
-        # A fine-tune only knows the classes that existed when it was trained. In auto mode,
-        # classes added later fall back to the pretrained models instead of getting nothing.
+        # A fine-tune only knows the classes it saw training objects of. In auto mode, classes added later or
+        # never labelled before training fall back to the pretrained models instead of getting nothing.
         covered = set(lmap.values())
         pretrained = {k: v for k, v in classes.items() if k not in covered} if req.engine == "auto" else {}
         if pretrained:

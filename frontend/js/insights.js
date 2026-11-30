@@ -186,7 +186,7 @@ export async function renderInsights(root, pid) {
         ${tile(pct(r.best.f1), "F1", `at threshold ${r.best.threshold.toFixed(2)}`)}
         ${tile(pct(r.best.precision), "Precision", "of all suggestions, right")}
         ${tile(pct(r.best.recall), "Recall", "of all objects, found")}
-        ${tile(e.time_saved_pct > 0 ? `${e.time_saved_pct}%` : "0%", "Time saved", e.time_saved_pct > 0 && e.speedup ? `${e.speedup}× faster than drawing` : "no saving yet")}
+        ${tile(e.time_saved_pct > 0 ? `${e.time_saved_pct}%` : "0%", "Time saved (estimate)", e.time_saved_pct > 0 && e.speedup ? `${e.speedup}× faster · typical action times` : "no saving yet")}
       </div>
       <div class="insight-grid">
         <div><h3>Where to set the confidence slider</h3>${sweepChart(r.sweep, r.best)}
@@ -196,7 +196,7 @@ export async function renderInsights(root, pid) {
           <p class="viz-caption">Weakest classes first: these need Find similar, more labels or fine-tuning. AP50 above is the mean of these bars, so classes with one or two objects weigh as much as large ones; precision and recall count every object.${r.engine === "similar" && r.per_class.some((c) => c.n_gt <= 1) ? ` ${r.per_class.filter((c) => c.n_gt <= 1).length} classes have only one verified object: Find similar never uses the image it scores, so it has no example of them and they score 0.` : ""}</p>
           <h3 style="margin-top:16px">Effort for these ${r.n_objects} objects</h3>
           ${hbars([{ label: "Draw all by hand", value: e.manual_s }, { label: "Review AI suggestions", value: e.assisted_s }], { fmt: (x) => Math.round(x), unit: " s" })}
-          <p class="viz-caption">${e.accepted} accepted · ${e.adjusted} adjusted · ${e.deleted} deleted · ${e.drawn} drawn by hand. Costs per action: draw ${e.costs_s.draw} s, verify ${e.costs_s.verify} s, adjust ${e.costs_s.adjust} s, delete ${e.costs_s.delete} s.</p></div>
+          <p class="viz-caption">${e.accepted} accepted · ${e.adjusted} adjusted · ${e.deleted} deleted · ${e.drawn} drawn by hand (counted from your images). Seconds are an estimate from typical action times in the literature: draw ${e.costs_s.draw} s, verify ${e.costs_s.verify} s, adjust ${e.costs_s.adjust} s, delete ${e.costs_s.delete} s. Your measured times are in the project's Effort panel.</p></div>
       </div>
       ${r.failures.some((f) => f.fp + f.fn) ? `<h3>Hardest images</h3><div class="fail-strip">${r.failures.filter((f) => f.fp + f.fn).map((f) => `
         <a class="fail" href="#/annotate/${pid}/${f.image_id}" title="${esc(f.file)}">

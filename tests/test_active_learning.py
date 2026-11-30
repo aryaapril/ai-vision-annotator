@@ -104,3 +104,18 @@ def test_rank_job_end_to_end(client):
     ranked = client.get(f"/api/projects/{p['id']}/images?order=uncertainty").json()
     assert ranked[0]["id"] == imgs[0]["id"] and ranked[0]["uncertainty"] > 0
     assert ranked[-1]["status"] == "done" and ranked[-1]["uncertainty"] is None
+
+
+def test_untrained_classes_fall_back_to_pretrained(tmp_path):
+    """A fine-tune lists every project class, but a class with no training object can never be predicted:
+    it must not count as covered (auto-label keeps using the pretrained models for it)."""
+    import json
+
+    from app.services.detection import trained_class_names
+    from app.services.finetune import TRAIN_COUNTS_FILE
+
+    best = tmp_path / "run_1" / "train" / "weights" / "best.pt"
+    best.parent.mkdir(parents=True)
+    assert trained_class_names(str(best)) is None  # older runs without the record: unchanged behaviour
+    (tmp_path / "run_1" / TRAIN_COUNTS_FILE).write_text(json.dumps({"person": 38, "poster": 0, "cup": 2}))
+    assert trained_class_names(str(best)) == {"person", "cup"}

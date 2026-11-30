@@ -9,6 +9,7 @@ the fine-tuned model, so the suggestions on the remaining images improve.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import math
 import os
@@ -30,6 +31,7 @@ from .export import image_path
 log = logging.getLogger(__name__)
 
 MIN_IMAGES = 8
+TRAIN_COUNTS_FILE = "train_class_counts.json"  # in the run folder, next to train/
 # Few-shot rule: with little data, keep the COCO-pretrained backbone fixed and
 # only adapt neck + head (fewer trainable weights -> less overfitting). Common
 # transfer-learning practice; not separately ablated at the final learning rate.
@@ -102,6 +104,7 @@ def build_dataset(project: Project, root: Path) -> tuple[Path, int]:
     for split in ("train", "val"):
         (root / "images" / split).mkdir(parents=True, exist_ok=True)
         (root / "labels" / split).mkdir(parents=True, exist_ok=True)
+    train_counts = {c.name: 0 for c in project.classes}
     for img in imgs:
         split = splits[img.id]
         src = image_path(img)
@@ -121,10 +124,15 @@ def build_dataset(project: Project, root: Path) -> tuple[Path, int]:
                 f"{idx[a.class_id]} {(x + w / 2) / img.width:.6f} {(y + h / 2) / img.height:.6f} "
                 f"{w / img.width:.6f} {h / img.height:.6f}"
             )
+            if split == "train":
+                train_counts[project.classes[idx[a.class_id]].name] += 1
         (root / "labels" / split / (src.stem + ".txt")).write_text("\n".join(lines), encoding="utf-8")
     names = "\n".join(f"  {i}: {c.name!r}" for i, c in enumerate(project.classes))
     yaml = root / "data.yaml"
     yaml.write_text(f"path: {root.as_posix()}\ntrain: images/train\nval: images/val\nnames:\n{names}\n", encoding="utf-8")
+    # Which classes the model actually saw: a class with no training object is in the model's class list but
+    # can never be predicted, so auto-label keeps using the pretrained models for it (detection.py).
+    (root.parent / TRAIN_COUNTS_FILE).write_text(json.dumps(train_counts), encoding="utf-8")
     return yaml, len(imgs)
 
 
@@ -178,6 +186,12 @@ def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epo
         model.add_callback("on_fit_epoch_end", on_epoch_end)
         gpu = registry.is_gpu()
         n_train = len(list((Path(yaml).parent / "images" / "train").iterdir()))
+        hp = train_hparams(n_train, epochs, gpu)
+        # Small projects train for more epochs than requested (at least MIN_OPTIMIZER_STEPS updates):
+        # store what is actually used, so the UI never shows the requested number instead.
+        r = db.get(FinetuneRun, run_id)
+        r.epochs = hp["epochs"]
+        db.commit()
         model.train(
             data=yaml,
             imgsz=imgsz,
@@ -187,7 +201,7 @@ def _train(run_id: int, project_id: int, yaml: str, run_dir: str, base: str, epo
             name="train",
             exist_ok=True,
             freeze=freeze or None,
-            **train_hparams(n_train, epochs, gpu),
+            **hp,
             plots=True,
             verbose=False,
             seed=0,

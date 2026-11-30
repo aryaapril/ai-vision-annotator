@@ -96,6 +96,7 @@ def main():
     ap.add_argument("--open-vocab", default=None, help="YOLO-World weights (default: app default)")
     ap.add_argument("--fail-thr", type=float, default=0.3)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--out", default="similar", help="results folder under eval/results (e.g. similar_gpu)")
     args = ap.parse_args()
 
     from app.ai import registry
@@ -107,7 +108,7 @@ def main():
     ov = None
     rows = []
     for name in args.datasets:
-        out = results_dir(f"similar/{name}")
+        out = results_dir(f"{args.out}/{name}")
         mpath = out / "metrics.json"
         if mpath.exists() and not args.force:
             print(f"skip {name} (done; --force recomputes)")
@@ -152,11 +153,11 @@ def main():
         save_json(row, mpath)
         rows.append(row)
 
-    _summary(rows, args.ks)
+    _summary(rows, args.ks, args.out)
 
 
-def _summary(rows: list[dict], ks: list[int]):
-    out = results_dir("similar")
+def _summary(rows: list[dict], ks: list[int], out_name: str = "similar"):
+    out = results_dir(out_name)
     table = []
     for r in rows:
         t = {"dataset": f"{r['dataset']} ({r['domain']})", "eval images": r["n_images"],

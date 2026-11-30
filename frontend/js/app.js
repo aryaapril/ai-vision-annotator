@@ -123,9 +123,9 @@ function heroArt() {
       <circle cx="238" cy="152" r="14" fill="var(--hero-ink)"/>
       <rect x="160" y="186" width="7" height="22" fill="var(--hero-ink)"/><rect x="210" y="186" width="7" height="22" fill="var(--hero-ink)"/>
       <rect x="296" y="128" width="34" height="24" rx="3" fill="var(--hero-sign)"/><rect x="311" y="152" width="4" height="40" fill="var(--hero-ink)"/>
-      <g class="hb hb1"><rect x="20" y="62" width="76" height="110" rx="3"/><text x="24" y="56">tree 0.91</text></g>
-      <g class="hb hb2"><rect x="134" y="132" width="126" height="80" rx="3"/><text x="138" y="126">animal 0.87</text></g>
-      <g class="hb hb3"><rect x="290" y="122" width="46" height="74" rx="3"/><text x="270" y="116">sign 0.64</text></g>
+      <g class="hb hb1"><rect x="20" y="62" width="76" height="110" rx="3"/><text x="24" y="56">tree</text></g>
+      <g class="hb hb2"><rect x="134" y="132" width="126" height="80" rx="3"/><text x="138" y="126">animal</text></g>
+      <g class="hb hb3"><rect x="290" y="122" width="46" height="74" rx="3"/><text x="296" y="116">sign</text></g>
       <g class="cursor"><path d="M0 0 L0 16 L4.5 12 L8 19 L10.5 18 L7 11 L13 11 Z"/></g>
     </svg>
     <div class="hero-legend"><span><i class="dash"></i>AI suggestion</span><span><i class="solid"></i>verified by you</span></div>
@@ -170,6 +170,7 @@ async function renderProject(pid) {
       <a class="btn" href="#/insights/${pid}" title="Model check (is the AI good on your images?) and dataset health">Insights</a>
       <button class="btn primary" id="annotate">Start annotating →</button>
     </div>
+    <ol class="stepper" id="stepper" aria-label="Project workflow"></ol>
     <div class="dash">
       <div>
         <div class="card">
@@ -195,6 +196,15 @@ async function renderProject(pid) {
           <h3>Classes</h3>
           <ul class="class-list" id="class-list"></ul>
           <form class="row" id="add-class"><input type="text" id="new-class" placeholder="Add class…" maxlength="100"><button class="btn small">Add</button></form>
+        </div>
+
+        <div class="card ft-card" id="ft-card">
+          <h3>Teach the AI · your own model</h3>
+          <div id="ft-state"><span class="muted">loading…</span></div>
+          <details class="adv"><summary>Advanced</summary>
+            <label class="field" style="margin:8px 0 0"><span>Epochs (minimum; small projects automatically train longer, to at least 300 weight updates)</span><input type="number" id="ft-epochs" value="50" min="1" max="300"></label>
+          </details>
+          <details class="adv"><summary>Training history</summary><ul class="runs" id="ft-runs"></ul></details>
         </div>
 
         <div class="card">
@@ -232,14 +242,6 @@ async function renderProject(pid) {
           <a class="btn small" style="margin-top:8px" id="csv-btn">Download session log (.csv)</a>
         </div>
 
-        <div class="card">
-          <h3>Fine-tune detector on this project</h3>
-          <p class="muted" style="font-size:12px;margin-top:0">Trains YOLO11 on images marked <b>done</b> (min. 8). The result becomes the default engine for this project, so suggestions improve as you label.</p>
-          <div class="row"><label class="field" style="margin:0;flex:1"><span>Epochs</span><input type="number" id="ft-epochs" value="50" min="1" max="300"></label></div>
-          <button class="btn block" style="margin-top:8px" id="ft-start">Start fine-tuning</button>
-          <div id="ft-active" class="muted" style="font-size:12px;margin-top:8px"></div>
-          <ul class="runs" id="ft-runs"></ul>
-        </div>
       </div>
     </div>
   </div></div>`;
@@ -248,6 +250,7 @@ async function renderProject(pid) {
   function renderHead() {
     $("#p-name").textContent = project.name;
     $("#p-desc").textContent = project.description || `${project.num_images} images · ${project.num_done} done · ${project.num_annotations} objects`;
+    if (typeof renderFt === "function") { if (ftLoaded) renderFt(); else renderStepper(); }
   }
 
   // ---------------------------------------------------------------- thumbnails
@@ -386,45 +389,114 @@ async function renderProject(pid) {
   $("#csv-btn").href = api.sessionsCsvUrl(pid);
 
   // ---------------------------------------------------------------- fine-tuning
-  async function renderRuns() {
-    const runs = await api.listFinetune(pid);
-    project = await api.getProject(pid);
-    const active = project.detector_weights;
-    $("#ft-active").innerHTML = active
-      ? `Active: <b>fine-tuned model</b> <button class="btn ghost small" id="ft-off">use generic models</button>`
-      : "Active: generic pretrained models";
-    $("#ft-off")?.addEventListener("click", async () => { await api.deactivateFinetune(pid); renderRuns(); });
-    $("#ft-runs").innerHTML = runs.map((r) => {
-      const map50 = r.metrics["metrics/mAP50(B)"], map = r.metrics["metrics/mAP50-95(B)"];
-      const isActive = active && r.weights_path === active;
+  const FT_MIN = 8; // MIN_IMAGES in app/services/finetune.py
+  let ftRuns = [];
+  let ftLoaded = false; // runs fetched at least once (before that the card would show a wrong state)
+  const doneCount = () => images.filter((i) => i.status === "done").length;
+
+  // One card, four states: locked (too few done images) · ready · training · your model active.
+  function renderFt() {
+    const done = doneCount();
+    const running = ftRuns.find((r) => r.status === "running" || r.status === "queued");
+    const active = project.detector_weights ? ftRuns.find((r) => r.weights_path === project.detector_weights) : null;
+    const val = (r) => (r && r.metrics["metrics/mAP50(B)"] != null
+      ? `validation mAP50 <b>${(r.metrics["metrics/mAP50(B)"] * 100).toFixed(1)}%</b> (on its held-out 20% of the done images)` : "");
+    let html;
+    if (running) {
+      const ep = Math.min(running.epochs, Math.round(running.progress * running.epochs));
+      html = `<div class="ft-status run"><span class="pulse"></span><b>Training on ${running.num_images} done images…</b></div>
+        <div class="progress"><div style="width:${Math.round(running.progress * 100)}%"></div></div>
+        <div class="muted small">epoch ${ep} / ${running.epochs}${val(running) ? ` · ${val(running)}` : ""}</div>
+        <p class="muted small">Keep labelling meanwhile. When it finishes, auto-label switches to your model by itself.</p>`;
+    } else if (active) {
+      const newer = done - active.num_images;
+      html = `<div class="ft-status on">✓ <b>Your model is active</b></div>
+        <div class="muted small">trained on ${active.num_images} done images${val(active) ? ` · ${val(active)}` : ""}</div>
+        ${newer > 0 ? `<p class="small">${newer} more image${newer > 1 ? "s were" : " was"} marked done since: retrain to include ${newer > 1 ? "them" : "it"}.</p>
+          <button class="btn primary block" data-ft="start">Retrain on ${done} done images</button>`
+          : `<p class="muted small">Auto-label uses this model for every new image. Classes added later, or with no labelled object at training time, still get suggestions from the pretrained models.</p>`}
+        <div class="row" style="margin-top:8px"><a class="btn small" href="#/insights/${pid}">Check it in Insights</a>
+          <span class="spacer"></span><button class="btn ghost small" data-ft="off">Use pretrained models</button></div>`;
+    } else if (done >= FT_MIN) {
+      html = `<div class="ft-status ready">● <b>Ready to train</b></div>
+        <p class="muted small">Trains YOLO11 on your ${done} done images, keeps the best epoch on a held-out 20%, then auto-label uses it automatically. A few minutes on a GPU, much longer on a CPU.</p>
+        <button class="btn primary block" data-ft="start">Train my model on ${done} done images</button>`;
+    } else {
+      html = `<div class="ft-status locked">🔒 <b>${done} / ${FT_MIN} done images</b></div>
+        <div class="progress"><div style="width:${Math.round((100 * done) / FT_MIN)}%"></div></div>
+        <p class="muted small">Mark ${FT_MIN - done} more image${FT_MIN - done === 1 ? "" : "s"} as done (every object labelled) to train a model on your own labels. Until then, Find similar (G) already learns from your accepted boxes.</p>`;
+    }
+    $("#ft-state").innerHTML = html;
+    $("#ft-runs").innerHTML = ftRuns.length ? ftRuns.map((r) => {
+      const map50 = r.metrics["metrics/mAP50(B)"];
+      const isActive = project.detector_weights && r.weights_path === project.detector_weights;
       return `<li>
         <div class="row"><b>Run #${r.id}</b><span class="chip ${r.status === "done" ? "ok" : r.status === "failed" ? "" : "warn"}">${r.status}</span>
           ${isActive ? '<span class="chip accent">active</span>' : ""}<span class="spacer"></span>
           ${r.status === "done" && !isActive ? `<button class="btn small" data-activate="${r.id}">activate</button>` : ""}</div>
         <div class="muted">${r.num_images} images · ${r.epochs} epochs · ${r.freeze ? "backbone frozen" : "full network"} · ${esc(r.base_model)} · ${fmtDate(r.created_at)}</div>
-        ${r.status === "running" ? `<div class="progress" style="margin-top:6px"><div style="width:${Math.round(r.progress * 100)}%"></div></div>` : ""}
-        ${map50 != null ? `<div class="mono">val mAP50 ${(map50 * 100).toFixed(1)} · mAP50-95 ${(map * 100).toFixed(1)}</div>` : ""}
+        ${map50 != null ? `<div class="mono">val mAP50 ${(map50 * 100).toFixed(1)}</div>` : ""}
         ${r.message && r.status === "failed" ? `<div style="color:var(--danger)">${esc(r.message)}</div>` : ""}
       </li>`;
-    }).join("");
-    const running = runs.some((r) => r.status === "running" || r.status === "queued");
-    $("#ft-start").disabled = running;
-    clearTimeout(pollTimer);
-    if (running) pollTimer = setTimeout(renderRuns, 3000);
+    }).join("") : '<li class="muted">No training runs yet.</li>';
+    renderStepper();
   }
-  $("#ft-runs").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-activate]");
-    if (!b) return;
-    await api.activateFinetune(pid, Number(b.dataset.activate));
+
+  async function renderRuns() {
+    ftRuns = await api.listFinetune(pid);
+    ftLoaded = true;
+    project = await api.getProject(pid);
+    renderFt();
+    clearTimeout(pollTimer);
+    if (ftRuns.some((r) => r.status === "running" || r.status === "queued")) pollTimer = setTimeout(renderRuns, 3000);
+  }
+  $("#ft-card").addEventListener("click", async (e) => {
+    const act = e.target.closest("[data-ft]")?.dataset.ft;
+    const runId = e.target.closest("[data-activate]")?.dataset.activate;
+    if (!act && !runId) return;
+    try {
+      if (act === "start") {
+        await api.startFinetune(pid, { epochs: Number($("#ft-epochs").value) || 50 });
+        toast("Training started", "ok");
+      } else if (act === "off") {
+        await api.deactivateFinetune(pid);
+      } else {
+        await api.activateFinetune(pid, Number(runId));
+      }
+    } catch (err) { toast(err.message, "error", 6000); }
     renderRuns();
   });
-  $("#ft-start").onclick = async () => {
-    try {
-      await api.startFinetune(pid, { epochs: Number($("#ft-epochs").value) || 50 });
-      toast("Fine-tuning started", "ok");
-    } catch (e) { toast(e.message, "error", 6000); }
-    renderRuns();
-  };
+
+  // Workflow stepper: the whole run of a project, computed from its real state.
+  function renderStepper() {
+    const n = images.length, done = doneCount();
+    const running = ftRuns.some((r) => r.status === "running" || r.status === "queued");
+    const steps = [
+      { key: "classes", title: "Classes", sub: `${project.classes.length} defined`, ok: project.classes.length > 0 },
+      { key: "upload", title: "Upload", sub: `${n} image${n === 1 ? "" : "s"}`, ok: n > 0 },
+      { key: "label", title: "Label", sub: `${done} / ${n} done`, ok: n > 0 && done === n },
+      { key: "teach", title: "Teach the AI", ok: !!project.detector_weights && !running,
+        sub: running ? "training…" : project.detector_weights ? "your model active" : done >= FT_MIN ? "ready to train" : `${done} / ${FT_MIN} to unlock` },
+      { key: "check", title: "Check & export", sub: "Insights · Export", ok: false },
+    ];
+    const cur = steps.findIndex((st) => !st.ok);
+    $("#stepper").innerHTML = steps.map((st, i) => `
+      <li class="step ${st.ok ? "ok" : i === cur ? "cur" : ""}" data-step="${st.key}" tabindex="0" role="button">
+        <span class="step-n">${st.ok ? "✓" : i + 1}</span>
+        <span class="step-t"><b>${st.title}</b><span>${st.sub}</span></span>
+      </li>`).join("");
+  }
+  function goStep(k) {
+    if (k === "classes") { $("#new-class").scrollIntoView({ behavior: "smooth", block: "center" }); $("#new-class").focus({ preventScroll: true }); }
+    else if (k === "upload") $("#drop").scrollIntoView({ behavior: "smooth", block: "center" });
+    else if (k === "label") $("#annotate").click();
+    else if (k === "teach") $("#ft-card").scrollIntoView({ behavior: "smooth", block: "center" });
+    else if (k === "check") nav(`#/insights/${pid}`);
+  }
+  $("#stepper").addEventListener("click", (e) => goStep(e.target.closest("[data-step]")?.dataset.step));
+  $("#stepper").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goStep(e.target.closest("[data-step]")?.dataset.step); }
+  });
 
   // ---------------------------------------------------------------- active learning
   function renderOrder() {
