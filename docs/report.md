@@ -228,7 +228,7 @@ per image and label provenance (hand-drawn vs. AI-proposed and verified). It war
 classes with fewer than 10 objects (too few to fine-tune), unreviewed suggestions (not exported), boxes under 4 px
 and unlabelled images.
 
-**Example (scanned documents).** On 12 verified signature scans, *auto-label* is rated **weak** (AP50 0.0: YOLO-World
+**Example (scanned documents, CPU models).** On 12 verified signature scans, *auto-label* is rated **weak** (AP50 0.0: YOLO-World
 does not understand "signature" on a document). *Find similar* is rated **strong**: AP50 73 %, F1 0.80 at threshold
 0.55, precision 100 %, recall 67 %, and **51 % of labelling time saved**. The advice is "suggestions are almost always
 right but 33 % of objects are missed: accept all, then draw the missing ones". This is the professor's
@@ -396,9 +396,21 @@ animals (African Wildlife, test split), **medical** (brain-tumor MRI), **documen
 **products** (medical pills), all evaluated on images never used as examples. *Text prompt* is YOLO-World with the
 class name, which is what the app does for an unknown name. *Find similar* uses the boxes of k random **train**
 images per class (3 random draws per k). There is no training in either case. Command:
-`python -m eval.eval_similar` (CPU models: YOLOE-11s, YOLO-World v2-s).
+`python -m eval.eval_similar`, run once with the app's GPU models (YOLOE-11L, YOLO-World v2-x; RTX A6000;
+`--out similar_gpu`) and once with its CPU models (YOLOE-11s, YOLO-World v2-s; laptop CPU).
 
-| Domain (dataset, eval images) | Text prompt (YOLO-World) mAP50 | Find similar k = 1 | k = 5 | k = 10 |
+**GPU models (the app's default on a GPU):**
+
+| Domain (dataset, eval images) | Text prompt mAP50 | Find similar k = 1 | k = 5 | k = 10 |
+|---|---|---|---|---|
+| Animals (African Wildlife, 227) | 0.606 | 0.594 ± 0.071 | **0.708** ± 0.046 | 0.632 ± 0.023 |
+| Medical, MRI (Brain Tumor, 121) | 0.000 | 0.599 ± 0.033 | 0.706 ± 0.033 | **0.709** ± 0.011 |
+| Documents (Signature, 35) | 0.353 | 0.812 ± 0.026 | 0.846 ± 0.008 | **0.852** ± 0.015 |
+| Products (Medical Pills, 23) | 0.832 | 0.849 ± 0.026 | 0.863 ± 0.005 | **0.868** ± 0.007 |
+
+**CPU models (the app's default without a GPU):**
+
+| Domain (dataset, eval images) | Text prompt mAP50 | Find similar k = 1 | k = 5 | k = 10 |
 |---|---|---|---|---|
 | Animals (African Wildlife, 227) | 0.540 | 0.531 ± 0.047 | 0.635 ± 0.024 | **0.671** ± 0.027 |
 | Medical, MRI (Brain Tumor, 121) | 0.000 | **0.634** ± 0.043 | 0.679 ± 0.024 | **0.691** ± 0.003 |
@@ -406,23 +418,29 @@ images per class (3 random draws per k). There is no training in either case. Co
 | Products (Medical Pills, 23) | 0.731 | 0.788 ± 0.039 | 0.783 ± 0.014 | **0.796** ± 0.009 |
 
 mAP50 on held-out images; mean ± std over 3 random draws of the k example images per class. mAP50-95 is in
-`eval/results/similar/*/metrics.json`.
+`eval/results/similar*/*/metrics.json`.
 
-![Find similar vs. text prompt](../eval/results/similar/plot.png)
+![Find similar vs. text prompt (CPU models)](../eval/results/similar/plot.png)
 
 **Interpretation.**
 
-* **Text prompts break outside everyday photos.** On MRI scans and documents, YOLO-World with the class name finds
-  nothing (0.000 mAP50). Its best signature prediction scored 0.8 % confidence, and none overlapped a signature at
-  IoU ≥ 0.5. Without find similar, the tool would give *no* help in these domains.
-* **One example is enough to start; a few examples make it stable.** With a single labelled image, find similar
-  reaches 0.63 on MRI and 0.35 on documents. With 5–10 images it rises to 0.69 and 0.54, and the spread across random
-  draws shrinks sharply (signature ± 0.112 → ± 0.016, MRI ± 0.043 → ± 0.003). Averaging the prototype over images
-  (§4.2) makes the result robust to which example the user happened to label first.
+* **Text prompts break outside everyday photos.** On MRI scans, YOLO-World finds nothing with either model
+  (0.000). On documents the small model finds nothing (its best signature prediction scored 0.8 % confidence) and
+  the large one finds some signatures (0.353). On these domains, find similar is the assistance that works:
+  0.71 on MRI and 0.85 on documents with the GPU models.
+* **One example is enough to start.** With a single labelled image per class, find similar already reaches
+  0.60 (MRI) and 0.81 (documents) on the GPU, 0.63 and 0.35 on the CPU. More examples mostly add stability: the
+  spread across random draws shrinks (GPU signature ± 0.026 → ± 0.015, MRI ± 0.033 → ± 0.011). Averaging the prototype
+  over images (§4.2) makes the result robust to which example the user happened to label first.
+* **More examples do not always help.** On animals with the GPU model, k = 10 (0.632) is below k = 5 (0.708); with
+  three draws per k this is a measured result, not noise we can explain away. A plausible cause is that one averaged
+  prototype per class blurs classes with varied appearance; we did not test this.
 * **Find similar also beats text on domains text handles.** It is better than the class name on pills from k = 1
-  and on animals from k = 5 (0.635 vs 0.540). On animals, one example is about as good as the name (0.531 vs
-  0.540), so the app's auto-label remains the right first step there, and find similar takes over once a few
+  and on animals from k = 5 (GPU: 0.708 vs 0.606). On animals, one example is about as good as the name (GPU 0.594 vs
+  0.606), so the app's auto-label remains the right first step there, and find similar takes over once a few
   images are labelled.
+* **The larger model is the better default on a GPU.** It wins 9 of the 12 find-similar cells and all four text
+  cells except MRI (0 either way); of its three losses, two are within about one standard deviation.
 * **No training is involved.** These gains come before any fine-tuning, and work from the first labelled image.
   Fine-tuning (§5.3) is the next step: from about ten labelled images it raises quality further (on the animals,
   0.790 mAP50 with YOLO11x after 10 images).
@@ -469,7 +487,7 @@ yellow): `eval/results/detection/*/failures/`, `eval/results/similar/*/failures/
   no usable suggestion and are drawn by hand (§5.5); the 12 images with the most errors per model are in
   `eval/results/detection/*/failures/`.
 * **Unusual class names:** YOLO-World's AP drops from 0.329 on frequent to 0.200 on rare LVIS classes (§5.1), and on
-  MRI scans and documents a class name finds nothing at all (§5.4).
+  MRI scans a class name finds nothing at all, and on documents only the large model finds some signatures (0.353 mAP50, §5.4).
 * **New classes with very few labels:** after fine-tuning on 10 images, rhino reaches only 0.44 AP50-95 while the
   COCO classes are near 0.8 (§5.3); it takes about 25 labelled images to catch up.
 * **Look-alike classes in find similar.** It matches appearance, not meaning. On African Wildlife, the worst images

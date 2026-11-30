@@ -137,9 +137,12 @@ def main():
 
         if "similar" not in args.skip:
             s = P["similar"]
+            # full = GPU profile (the app's large models), quick = CPU profile: separate folders, both in the report
+            folder = "similar_gpu" if args.profile == "full" else "similar"
             run("find similar vs text prompt (4 image domains)",
-                ["eval.eval_similar", "--ks", *s["ks"], "--seeds", *s["seeds"]] + (["--force"] if args.force else []),
-                RESULTS_DIR / "similar" / "summary.json", args.force, log)
+                ["eval.eval_similar", "--ks", *s["ks"], "--seeds", *s["seeds"], "--out", folder]
+                + (["--force"] if args.force else []),
+                RESULTS_DIR / folder / "summary.json", args.force, log)
 
     write_summary("(rebuilt from existing results)" if args.summary_only else args.profile, log)
 
@@ -246,9 +249,13 @@ def write_summary(profile: str, log: list) -> None:
                            {k: "{:.3f}" for k in ["mAP50-95", "mAP50", *classes]}),
                   "\n![](finetune/wildlife/learning_curve.png)\n"]
 
-    sim = R / "similar" / "summary.md"
-    if sim.exists():
-        parts += ["## " + sim.read_text(encoding="utf-8").lstrip("# "), "![](similar/plot.png)\n"]
+    # find similar: the app's GPU models (eval_similar --out similar_gpu) and its CPU models (default folder)
+    for folder, label in (("similar_gpu", "GPU models: YOLOE-11L, YOLO-World v2-x"),
+                          ("similar", "CPU models: YOLOE-11s, YOLO-World v2-s")):
+        sim = R / folder / "summary.md"
+        if sim.exists():
+            title, *body = sim.read_text(encoding="utf-8").lstrip("# ").splitlines()
+            parts += [f"## {title} ({label})\n", "\n".join(body), f"![]({folder}/plot.png)\n"]
 
     us = sorted((R / "user_study").glob("*/user_study.md")) if (R / "user_study").exists() else []
     for p in us:

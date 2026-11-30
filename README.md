@@ -26,12 +26,13 @@ hardest images) and checks the dataset's health before export (class balance, bo
 
 | Image domain (held-out images, no training) | Text prompt (YOLO-World) mAP50 | Find similar, 1 labelled image/class | 10 labelled images/class |
 |---|---|---|---|
-| Animals (African Wildlife) | 0.540 | 0.531 ± 0.047 | **0.671** ± 0.027 |
-| Medical, MRI (Brain Tumor) | 0.000 | **0.634** ± 0.043 | **0.691** ± 0.003 |
-| Documents (Signature) | 0.000 | **0.351** ± 0.112 | **0.543** ± 0.016 |
-| Products (Medical Pills) | 0.731 | **0.788** ± 0.039 | **0.796** ± 0.009 |
+| Animals (African Wildlife) | 0.606 · *0.540* | 0.594 · *0.531* | 0.632 · *0.671* |
+| Medical, MRI (Brain Tumor) | 0.000 · *0.000* | **0.599** · *0.634* | **0.709** · *0.691* |
+| Documents (Signature) | 0.353 · *0.000* | **0.812** · *0.351* | **0.852** · *0.543* |
+| Products (Medical Pills) | 0.832 · *0.731* | **0.849** · *0.788* | **0.868** · *0.796* |
 
-CPU models (YOLO-World v2-s, YOLOE-11s); mean ± std over 3 random draws of the example images.
+GPU models (YOLOE-11L, YOLO-World v2-x; RTX A6000) · *CPU models (YOLOE-11s, YOLO-World v2-s)*; mean over 3 random
+draws of the example images (± std in the report, §5.4).
 
 | Fine-tuning in the app (African Wildlife test split, YOLO11x) | mAP50-95 | mAP50 |
 |---|---|---|
@@ -239,7 +240,7 @@ written for this project.
 * One SAM click can still return a part of an object in cluttered scenes. More clicks or a box prompt fix it.
 * Fine-tuning on CPU is slow (minutes per epoch); a GPU is recommended for that feature.
 * Open-vocabulary detection is weaker for rare and abstract class names (see APr in the results), and fails
-  completely outside everyday photos (signatures on documents: mAP50 0.0). Find similar covers that case but
+  completely outside everyday photos (MRI: mAP50 0.0; signatures on documents: 0.0 with the small model, 0.35 with the large one). Find similar covers that case but
   needs at least one labelled example per class.
 * Find similar compares appearance, not meaning: it confuses classes that look alike, and a single unusual
   example gives a narrow prototype. Labelling a few more varied images fixes this.

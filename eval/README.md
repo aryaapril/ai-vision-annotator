@@ -81,8 +81,11 @@ Tests the "any image domain, new classes" requirement on four held-out sets: **A
   10 random **train** images per class as examples, and is evaluated on the unseen val/test split. There's no
   training at any point. Each *k* is repeated with 3 random draws (mean ± std).
 
-It writes `similar/summary.md`, `similar/plot.png`, and per dataset `metrics.json` (every run, with the reference
-images used) and `failures/` (k = 5).
+It writes `summary.md`, `plot.png`, and per dataset `metrics.json` (every run, with the reference images used)
+and `failures/` (k = 5) into `similar/` by default, or into the folder given with `--out`. The report uses both:
+`similar_gpu/` (app's GPU models, YOLOE-11L + YOLO-World v2-x, RTX A6000; what `run_all --profile full` writes) and
+`similar/` (app's CPU models, YOLOE-11s + YOLO-World v2-s, laptop CPU). On the Data Lab, first run
+`python -m eval.datasets domains` to download the three extra domains.
 
 ### 6. Routing in a mixed project: `eval_routing.py`
 African Wildlife mixes classes YOLO11 knows (elephant, zebra) with classes it does not (buffalo, rhino). On the
