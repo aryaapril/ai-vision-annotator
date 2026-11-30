@@ -1,0 +1,143 @@
+[
+  {
+    "image": "2 (130).jpg",
+    "fp": 6,
+    "fn": 9,
+    "tp": 1,
+    "fn_classes": [
+      "elephant"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "1 (376).jpg",
+    "fp": 2,
+    "fn": 4,
+    "tp": 1,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "4 (34).jpg",
+    "fp": 3,
+    "fn": 2,
+    "tp": 4,
+    "fn_classes": [
+      "zebra"
+    ],
+    "fp_classes": [
+      "zebra"
+    ]
+  },
+  {
+    "image": "1 (103).jpg",
+    "fp": 3,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "1 (66).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "2 (290).jpg",
+    "fp": 4,
+    "fn": 0,
+    "tp": 3,
+    "fn_classes": [],
+    "fp_classes": [
+      "zebra"
+    ]
+  },
+  {
+    "image": "3 (123).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "buffalo",
+      "elephant"
+    ]
+  },
+  {
+    "image": "3 (209).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 1,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "elephant"
+    ]
+  },
+  {
+    "image": "3 (328).jpg",
+    "fp": 2,
+    "fn": 2,
+    "tp": 0,
+    "fn_classes": [
+      "rhino"
+    ],
+    "fp_classes": [
+      "elephant"
+    ]
+  },
+  {
+    "image": "4 (336).jpg",
+    "fp": 4,
+    "fn": 0,
+    "tp": 2,
+    "fn_classes": [],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "1 (154).jpg",
+    "fp": 2,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  },
+  {
+    "image": "1 (94).jpg",
+    "fp": 2,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "buffalo"
+    ],
+    "fp_classes": [
+      "rhino"
+    ]
+  }
+]

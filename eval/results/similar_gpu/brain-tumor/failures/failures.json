@@ -1,0 +1,132 @@
+[
+  {
+    "image": "00064_101.jpg",
+    "fp": 1,
+    "fn": 1,
+    "tp": 1,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": [
+      "tumor"
+    ]
+  },
+  {
+    "image": "00066_221.jpg",
+    "fp": 1,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": [
+      "tumor"
+    ]
+  },
+  {
+    "image": "00072_196.jpg",
+    "fp": 1,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": [
+      "tumor"
+    ]
+  },
+  {
+    "image": "00122_10.jpg",
+    "fp": 1,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": [
+      "tumor"
+    ]
+  },
+  {
+    "image": "00122_11.jpg",
+    "fp": 1,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": [
+      "tumor"
+    ]
+  },
+  {
+    "image": "00064_140.jpg",
+    "fp": 0,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "00066_145.jpg",
+    "fp": 0,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "00072_119.jpg",
+    "fp": 1,
+    "fn": 0,
+    "tp": 1,
+    "fn_classes": [],
+    "fp_classes": [
+      "tumor"
+    ]
+  },
+  {
+    "image": "00087_149.jpg",
+    "fp": 0,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "00087_185.jpg",
+    "fp": 0,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": []
+  },
+  {
+    "image": "00090_112.jpg",
+    "fp": 1,
+    "fn": 0,
+    "tp": 1,
+    "fn_classes": [],
+    "fp_classes": [
+      "tumor"
+    ]
+  },
+  {
+    "image": "00097_124.jpg",
+    "fp": 0,
+    "fn": 1,
+    "tp": 0,
+    "fn_classes": [
+      "tumor"
+    ],
+    "fp_classes": []
+  }
+]

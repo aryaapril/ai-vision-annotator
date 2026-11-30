@@ -1,0 +1,267 @@
+{
+  "dataset": "signature",
+  "domain": "documents",
+  "split": "val",
+  "n_images": 35,
+  "n_objects": 35,
+  "classes": [
+    "signature"
+  ],
+  "text_prompt": {
+    "mAP50-95": 0.3005980037501721,
+    "mAP50": 0.35335104972916587,
+    "latency": {
+      "mean_ms": 12.454802307355052,
+      "p50_ms": 12.405540328472853,
+      "p95_ms": 12.813810212537646
+    }
+  },
+  "find_similar": {
+    "1": {
+      "mAP50": {
+        "mean": 0.8122642509233055,
+        "std": 0.026470764088422163
+      },
+      "mAP50-95": {
+        "mean": 0.5363075905251415,
+        "std": 0.04257900573575661
+      }
+    },
+    "5": {
+      "mAP50": {
+        "mean": 0.8461843758652533,
+        "std": 0.008143621264566013
+      },
+      "mAP50-95": {
+        "mean": 0.5247162994052204,
+        "std": 0.009951042754975051
+      }
+    },
+    "10": {
+      "mAP50": {
+        "mean": 0.8518641810205745,
+        "std": 0.014787380624294235
+      },
+      "mAP50-95": {
+        "mean": 0.5358006512622152,
+        "std": 0.01017729402377605
+      }
+    }
+  },
+  "runs": [
+    {
+      "k": 1,
+      "seed": 0,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_388.jpg"
+      ],
+      "mAP50-95": 0.586269523943096,
+      "mAP50": 0.7841329015153281,
+      "per_class": {
+        "signature": 0.7841
+      },
+      "latency": {
+        "mean_ms": 15.149702126269831,
+        "p50_ms": 14.977285172790289,
+        "p95_ms": 16.000142646953464
+      }
+    },
+    {
+      "k": 1,
+      "seed": 1,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_178.jpg"
+      ],
+      "mAP50-95": 0.5404352393968358,
+      "mAP50": 0.8477196991768684,
+      "per_class": {
+        "signature": 0.8477
+      },
+      "latency": {
+        "mean_ms": 15.1534889386419,
+        "p50_ms": 14.966010581701994,
+        "p95_ms": 16.207748046144843
+      }
+    },
+    {
+      "k": 1,
+      "seed": 2,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_130.jpg"
+      ],
+      "mAP50-95": 0.4822180082354929,
+      "mAP50": 0.8049401520777195,
+      "per_class": {
+        "signature": 0.8049
+      },
+      "latency": {
+        "mean_ms": 15.156824004781598,
+        "p50_ms": 14.890030957758427,
+        "p95_ms": 16.551420697942373
+      }
+    },
+    {
+      "k": 5,
+      "seed": 0,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_122.jpg",
+        "Frame_296.jpg",
+        "Frame_388.jpg",
+        "Frame_408.jpg",
+        "Frame_72.jpg"
+      ],
+      "mAP50-95": 0.5186201989104664,
+      "mAP50": 0.8347259044929588,
+      "per_class": {
+        "signature": 0.8347
+      },
+      "latency": {
+        "mean_ms": 16.392783891847905,
+        "p50_ms": 15.807186253368855,
+        "p95_ms": 19.11826841533184
+      }
+    },
+    {
+      "k": 5,
+      "seed": 1,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_138.jpg",
+        "Frame_170.jpg",
+        "Frame_178.jpg",
+        "Frame_294.jpg",
+        "Frame_62.jpg"
+      ],
+      "mAP50-95": 0.5167796763786484,
+      "mAP50": 0.8529163210351328,
+      "per_class": {
+        "signature": 0.8529
+      },
+      "latency": {
+        "mean_ms": 19.953129950034267,
+        "p50_ms": 15.578572172671556,
+        "p95_ms": 17.383591271936893
+      }
+    },
+    {
+      "k": 5,
+      "seed": 2,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_130.jpg",
+        "Frame_148.jpg",
+        "Frame_152.jpg",
+        "Frame_242.jpg",
+        "Frame_374.jpg"
+      ],
+      "mAP50-95": 0.5387490229265463,
+      "mAP50": 0.8509109020676686,
+      "per_class": {
+        "signature": 0.8509
+      },
+      "latency": {
+        "mean_ms": 15.842572292860817,
+        "p50_ms": 15.231796074658632,
+        "p95_ms": 18.984719505533576
+      }
+    },
+    {
+      "k": 10,
+      "seed": 0,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_122.jpg",
+        "Frame_296.jpg",
+        "Frame_334.jpg",
+        "Frame_372.jpg",
+        "Frame_388.jpg",
+        "Frame_398.jpg",
+        "Frame_408.jpg",
+        "Frame_52.jpg",
+        "Frame_56.jpg",
+        "Frame_72.jpg"
+      ],
+      "mAP50-95": 0.5218499976840526,
+      "mAP50": 0.8320868095950094,
+      "per_class": {
+        "signature": 0.8321
+      },
+      "latency": {
+        "mean_ms": 15.368448104709387,
+        "p50_ms": 15.0933051481843,
+        "p95_ms": 16.722711734473705
+      }
+    },
+    {
+      "k": 10,
+      "seed": 1,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_138.jpg",
+        "Frame_156.jpg",
+        "Frame_170.jpg",
+        "Frame_178.jpg",
+        "Frame_266.jpg",
+        "Frame_294.jpg",
+        "Frame_386.jpg",
+        "Frame_428.jpg",
+        "Frame_46.jpg",
+        "Frame_62.jpg"
+      ],
+      "mAP50-95": 0.5458419883295175,
+      "mAP50": 0.8676385802171293,
+      "per_class": {
+        "signature": 0.8676
+      },
+      "latency": {
+        "mean_ms": 16.716350828680923,
+        "p50_ms": 15.91327553614974,
+        "p95_ms": 19.245043769478798
+      }
+    },
+    {
+      "k": 10,
+      "seed": 2,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_120.jpg",
+        "Frame_130.jpg",
+        "Frame_148.jpg",
+        "Frame_152.jpg",
+        "Frame_194.jpg",
+        "Frame_242.jpg",
+        "Frame_270.jpg",
+        "Frame_292.jpg",
+        "Frame_336.jpg",
+        "Frame_374.jpg"
+      ],
+      "mAP50-95": 0.5397099677730753,
+      "mAP50": 0.8558671532495851,
+      "per_class": {
+        "signature": 0.8559
+      },
+      "latency": {
+        "mean_ms": 15.089634340256453,
+        "p50_ms": 15.05266036838293,
+        "p95_ms": 15.629308903589845
+      }
+    }
+  ],
+  "models": {
+    "visual_prompt": "yoloe-11l-seg.pt",
+    "open_vocab": "yolov8x-worldv2.pt"
+  },
+  "environment": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "ultralytics": "8.4.219",
+    "device": "cuda:0",
+    "gpu": "NVIDIA RTX A6000",
+    "cpu": "x86_64",
+    "time": "2026-11-30 12:04:09"
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "dataset": "medical-pills",
+  "domain": "products",
+  "split": "val",
+  "n_images": 23,
+  "n_objects": 399,
+  "classes": [
+    "pill"
+  ],
+  "text_prompt": {
+    "mAP50-95": 0.3616674239973691,
+    "mAP50": 0.8321625809780387,
+    "latency": {
+      "mean_ms": 12.62007031420415,
+      "p50_ms": 12.649999000132084,
+      "p95_ms": 12.919975584372878
+    }
+  },
+  "find_similar": {
+    "1": {
+      "mAP50": {
+        "mean": 0.8489100794370824,
+        "std": 0.026219468730434452
+      },
+      "mAP50-95": {
+        "mean": 0.4256693970516625,
+        "std": 0.010937498340944892
+      }
+    },
+    "5": {
+      "mAP50": {
+        "mean": 0.8633109299090543,
+        "std": 0.004815207788731614
+      },
+      "mAP50-95": {
+        "mean": 0.42671529485320225,
+        "std": 0.008998145247819918
+      }
+    },
+    "10": {
+      "mAP50": {
+        "mean": 0.8678342616086002,
+        "std": 0.0065728570656905586
+      },
+      "mAP50-95": {
+        "mean": 0.42985793871460243,
+        "std": 0.006727967330523065
+      }
+    }
+  },
+  "runs": [
+    {
+      "k": 1,
+      "seed": 0,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_308.jpg"
+      ],
+      "mAP50-95": 0.4341534653764463,
+      "mAP50": 0.8621015513636687,
+      "per_class": {
+        "pill": 0.8621
+      },
+      "latency": {
+        "mean_ms": 16.873686616732314,
+        "p50_ms": 16.68907143175602,
+        "p95_ms": 17.742302175611258
+      }
+    },
+    {
+      "k": 1,
+      "seed": 1,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_160.jpg"
+      ],
+      "mAP50-95": 0.4326281996183976,
+      "mAP50": 0.8723256682040792,
+      "per_class": {
+        "pill": 0.8723
+      },
+      "latency": {
+        "mean_ms": 16.60575031895529,
+        "p50_ms": 16.48667175322771,
+        "p95_ms": 17.363949678838253
+      }
+    },
+    {
+      "k": 1,
+      "seed": 2,
+      "n_reference_images": 1,
+      "reference_images": [
+        "Frame_120.jpg"
+      ],
+      "mAP50-95": 0.4102265261601437,
+      "mAP50": 0.8123030187434994,
+      "per_class": {
+        "pill": 0.8123
+      },
+      "latency": {
+        "mean_ms": 16.69873927973888,
+        "p50_ms": 16.557821072638035,
+        "p95_ms": 17.550243390724063
+      }
+    },
+    {
+      "k": 5,
+      "seed": 0,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_116.jpg",
+        "Frame_228.jpg",
+        "Frame_308.jpg",
+        "Frame_320.jpg",
+        "Frame_376.jpg"
+      ],
+      "mAP50-95": 0.41508598824612447,
+      "mAP50": 0.8697075527786622,
+      "per_class": {
+        "pill": 0.8697
+      },
+      "latency": {
+        "mean_ms": 16.570819541811943,
+        "p50_ms": 16.44673617556691,
+        "p95_ms": 17.204903531819582
+      }
+    },
+    {
+      "k": 5,
+      "seed": 1,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_124.jpg",
+        "Frame_156.jpg",
+        "Frame_160.jpg",
+        "Frame_224.jpg",
+        "Frame_408.jpg"
+      ],
+      "mAP50-95": 0.43700424673084515,
+      "mAP50": 0.8621354261692624,
+      "per_class": {
+        "pill": 0.8621
+      },
+      "latency": {
+        "mean_ms": 17.089904328300193,
+        "p50_ms": 17.017575912177563,
+        "p95_ms": 18.420867482200265
+      }
+    },
+    {
+      "k": 5,
+      "seed": 2,
+      "n_reference_images": 5,
+      "reference_images": [
+        "Frame_120.jpg",
+        "Frame_132.jpg",
+        "Frame_136.jpg",
+        "Frame_180.jpg",
+        "Frame_296.jpg"
+      ],
+      "mAP50-95": 0.4280556495826371,
+      "mAP50": 0.8580898107792384,
+      "per_class": {
+        "pill": 0.8581
+      },
+      "latency": {
+        "mean_ms": 16.759780277921394,
+        "p50_ms": 16.54599653556943,
+        "p95_ms": 17.927292734384537
+      }
+    },
+    {
+      "k": 10,
+      "seed": 0,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_116.jpg",
+        "Frame_228.jpg",
+        "Frame_252.jpg",
+        "Frame_288.jpg",
+        "Frame_308.jpg",
+        "Frame_316.jpg",
+        "Frame_320.jpg",
+        "Frame_356.jpg",
+        "Frame_36.jpg",
+        "Frame_376.jpg"
+      ],
+      "mAP50-95": 0.4203431560719655,
+      "mAP50": 0.8768994509492731,
+      "per_class": {
+        "pill": 0.8769
+      },
+      "latency": {
+        "mean_ms": 16.937486107715152,
+        "p50_ms": 16.51198649778962,
+        "p95_ms": 19.278409657999873
+      }
+    },
+    {
+      "k": 10,
+      "seed": 1,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_124.jpg",
+        "Frame_156.jpg",
+        "Frame_160.jpg",
+        "Frame_224.jpg",
+        "Frame_304.jpg",
+        "Frame_336.jpg",
+        "Frame_352.jpg",
+        "Frame_368.jpg",
+        "Frame_408.jpg",
+        "Frame_60.jpg"
+      ],
+      "mAP50-95": 0.4346155500582393,
+      "mAP50": 0.8650822375412757,
+      "per_class": {
+        "pill": 0.8651
+      },
+      "latency": {
+        "mean_ms": 17.196147575635802,
+        "p50_ms": 17.084301449358463,
+        "p95_ms": 18.08191896416247
+      }
+    },
+    {
+      "k": 10,
+      "seed": 2,
+      "n_reference_images": 10,
+      "reference_images": [
+        "Frame_120.jpg",
+        "Frame_132.jpg",
+        "Frame_136.jpg",
+        "Frame_180.jpg",
+        "Frame_204.jpg",
+        "Frame_224.jpg",
+        "Frame_256.jpg",
+        "Frame_296.jpg",
+        "Frame_44.jpg",
+        "Frame_72.jpg"
+      ],
+      "mAP50-95": 0.4346151100136024,
+      "mAP50": 0.8615210963352519,
+      "per_class": {
+        "pill": 0.8615
+      },
+      "latency": {
+        "mean_ms": 16.684829723089933,
+        "p50_ms": 16.540696378797293,
+        "p95_ms": 17.708448320627213
+      }
+    }
+  ],
+  "models": {
+    "visual_prompt": "yoloe-11l-seg.pt",
+    "open_vocab": "yolov8x-worldv2.pt"
+  },
+  "environment": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "ultralytics": "8.4.219",
+    "device": "cuda:0",
+    "gpu": "NVIDIA RTX A6000",
+    "cpu": "x86_64",
+    "time": "2026-11-30 12:04:21"
+  }
+}

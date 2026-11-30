@@ -420,7 +420,7 @@ images per class (3 random draws per k). There is no training in either case. Co
 mAP50 on held-out images; mean ± std over 3 random draws of the k example images per class. mAP50-95 is in
 `eval/results/similar*/*/metrics.json`.
 
-![Find similar vs. text prompt (CPU models)](../eval/results/similar/plot.png)
+![Find similar vs. text prompt (GPU models; the text-prompt line for MRI lies on 0)](../eval/results/similar_gpu/plot.png)
 
 **Interpretation.**
 
