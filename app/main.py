@@ -69,6 +69,17 @@ async def require_access_key(request: Request, call_next):
     return PlainTextResponse("Access denied: open the link with ?key=<access key>.", status_code=401)
 
 
+@app.middleware("http")
+async def revalidate_frontend(request: Request, call_next):
+    """The page and its scripts must never come from a stale browser cache: after an update (git pull +
+    restart) the browser would otherwise keep running the old JavaScript. no-cache still allows the cache,
+    but the browser asks first, and StaticFiles answers 304 while a file is unchanged."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
+
+
 app.include_router(projects.router)
 app.include_router(images.router)
 app.include_router(ai.router)

@@ -37,21 +37,27 @@ def _exemplars(key: str, path: str, items: list[tuple[int, list[float]]]) -> Exe
 
 
 def reference_images(db: Session, project: Project, exclude_id: int, class_ids: set[int], limit: int) -> list[Image]:
-    """Other images with human-verified boxes of the wanted classes, most recently edited first."""
+    """Other images with human-verified boxes, up to `limit` per wanted class (done images first, then the most
+    recently edited). Per class, so that with several classes (the model check asks for all of them) a class
+    that is missing from the most recent images still gets its examples."""
     if limit <= 0 or not class_ids:
         return []
-    q = (
-        select(Image)
-        .join(Annotation, Annotation.image_id == Image.id)
-        .where(
-            Image.project_id == project.id, Image.id != exclude_id,
-            Annotation.status == "accepted", Annotation.class_id.in_(class_ids),
+    picked: dict[int, Image] = {}
+    for cid in sorted(class_ids):
+        q = (
+            select(Image)
+            .join(Annotation, Annotation.image_id == Image.id)
+            .where(
+                Image.project_id == project.id, Image.id != exclude_id,
+                Annotation.status == "accepted", Annotation.class_id == cid,
+            )
+            .group_by(Image.id)
+            .order_by((Image.status == "done").desc(), Image.updated_at.desc(), Image.id.desc())
+            .limit(limit)
         )
-        .group_by(Image.id)
-        .order_by((Image.status == "done").desc(), Image.updated_at.desc(), Image.id.desc())
-        .limit(limit)
-    )
-    return list(db.scalars(q))
+        for im in db.scalars(q):
+            picked.setdefault(im.id, im)
+    return list(picked.values())
 
 
 def find_similar(db: Session, img: Image, path: str, req: SimilarRequest, cache_key: str) -> DetectResponse:

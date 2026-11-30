@@ -139,7 +139,8 @@ Text prompts fail when the class name means nothing to a text encoder trained on
 `app/services/similar.py`):
 
 1. Collect examples: the boxes currently on the canvas plus the **accepted** boxes of up to 8 other images of the
-   project (most recently edited first, images marked *done* preferred). Unreviewed suggestions are never used,
+   project **per class** (images marked *done* first, then the most recently edited; per class, so a class absent
+   from the latest images still gets examples). Unreviewed suggestions are never used,
    so model errors cannot reinforce themselves.
 2. For every reference image, YOLOE's prompt encoder turns the boxes of each class into a visual-prompt embedding
    (VPE).
@@ -212,8 +213,8 @@ Benchmarks (§5) describe public datasets. A physician labelling MRI scans needs
    the most errors link straight into the editor.
 
 **Leakage is prevented by design.** Find similar is scored *leave-one-out*: the image being scored never prompts
-the model with its own boxes. A fine-tuned model is scored only on its validation split, never on images it was
-trained on.
+the model with its own boxes. A fine-tuned model is scored only on done images that are not in its training set
+(read from the run's dataset folder): its validation split and every image marked done after the training.
 
 **Circular ground truth is flagged.** Every verified box remembers its source (hand, SAM click, or which model
 proposed it). If at least 80 % of the ground truth consists of the graded engine's own accepted suggestions, the

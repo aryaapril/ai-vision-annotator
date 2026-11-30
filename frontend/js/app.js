@@ -372,8 +372,11 @@ async function renderProject(pid) {
     const m = s.manual, a = s.assisted;
     const row = (label, key, unit = "") => `<tr><th>${label}</th><td>${m[key] ?? "–"}${m[key] != null ? unit : ""}</td><td>${a[key] ?? "–"}${a[key] != null ? unit : ""}</td></tr>`;
     $("#stats").innerHTML = `
-      ${s.speedup ? `<div class="row" style="margin-bottom:8px"><span class="big-number">${s.speedup.time_per_object}×</span>
-        <span class="muted">faster per object<br>${s.speedup.time_saved_pct}% time saved</span></div>` : ""}
+      ${s.speedup ? (s.speedup.time_saved_pct >= 0
+        ? `<div class="row" style="margin-bottom:8px"><span class="big-number">${s.speedup.time_per_object}×</span>
+           <span class="muted">faster per object<br>${s.speedup.time_saved_pct}% time saved</span></div>`
+        : `<div class="row" style="margin-bottom:8px"><span class="big-number">${Math.abs(s.speedup.time_saved_pct)}%</span>
+           <span class="muted">more time per object<br>with AI assistance (slower)</span></div>`) : ""}
       <table class="stats">
         <tr><th></th><th>Manual</th><th>Assisted</th></tr>
         ${row("Images", "images")}${row("Objects", "objects")}
@@ -381,7 +384,11 @@ async function renderProject(pid) {
         ${row("Clicks / object", "clicks_per_object")}${row("Actions / object", "actions_per_object")}
         <tr><th>AI acceptance rate</th><td>–</td><td>${a.ai_acceptance_rate != null ? Math.round(a.ai_acceptance_rate * 100) + "%" : "–"}</td></tr>
       </table>
-      ${!s.speedup ? '<p class="muted" style="font-size:12px">Annotate some images in <b>Manual</b> and some in <b>AI-assisted</b> mode (toggle in the editor) to see the comparison.</p>' : ""}`;
+      ${!s.speedup ? `<p class="muted" style="font-size:12px">The comparison appears once at least ${s.min_images_per_mode} images are
+        labelled in <b>Manual</b> and ${s.min_images_per_mode} in <b>AI-assisted</b> mode (toggle in the editor; have
+        ${m.images} and ${a.images}). Fewer images would give a number that is mostly noise.</p>` : ""}
+      <p class="muted" style="font-size:12px">Counted per image: visits without any labelling action (only looking,
+        or pressing Done) don't count${s.mixed_images ? `; ${s.mixed_images} image(s) worked on in both modes are left out` : ""}.</p>`;
   }
   const ann = $("#annotator");
   ann.value = localStorage.getItem("annotator") || "";

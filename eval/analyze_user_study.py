@@ -19,12 +19,14 @@ from pathlib import Path
 
 import numpy as np
 
+from app.services.effort_log import per_image
+
 from .common import bootstrap_ci, md_table, results_dir, save_json
 
 
 def load(args) -> list[dict]:
     if args.csv:
-        rows = list(csv.DictReader(open(args.csv)))
+        rows = list(csv.DictReader(open(args.csv, encoding="utf-8", newline="")))
     else:
         con = sqlite3.connect(args.db)
         con.row_factory = sqlite3.Row
@@ -37,18 +39,12 @@ def load(args) -> list[dict]:
         for k in ("clicks", "keystrokes", "created", "edited", "deleted", "ai_suggested", "ai_accepted",
                   "ai_rejected", "final_objects", "image_id"):
             r[k] = int(r[k])
-    # One image may be visited several times: merge visits per (image, mode).
-    merged: dict[tuple, dict] = {}
-    for r in rows:
-        key = (r["image_id"], r["mode"])
-        m = merged.setdefault(key, {**r, "visits": 0})
-        if m["visits"]:
-            for k in ("active_seconds", "clicks", "keystrokes", "created", "edited", "deleted",
-                      "ai_suggested", "ai_accepted", "ai_rejected"):
-                m[k] += r[k]
-            m["final_objects"] = r["final_objects"]  # state after the last visit
-        m["visits"] += 1
-    return [m for m in merged.values() if m["final_objects"] > 0 and m["active_seconds"] >= 2]
+    # Same per-image rules as the app's Effort panel (app/services/effort_log.py): visits without a labelling
+    # action are ignored, visits per (image, mode) are merged, images worked on in both modes are left out.
+    images, mixed = per_image(rows)
+    if mixed:
+        print(f"left out {mixed} image(s) labelled in both modes")
+    return images
 
 
 def permutation_test(a, b, n=10000, seed=0) -> float:

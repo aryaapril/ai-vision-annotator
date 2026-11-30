@@ -10,7 +10,8 @@ Leakage is avoided on purpose:
 * find similar is scored leave-one-out: the image being scored never prompts
   the model with its own boxes (examples come from the other done images);
 * a fine-tuned model is only scored on the images it was NOT trained on
-  (its validation split), because training images would flatter it.
+  (its validation split and images marked done after training), because
+  training images would flatter it.
 
 Reported: AP50 per class and overall, precision / recall / F1 over the
 confidence threshold (the best one is offered as the slider value), the
@@ -25,6 +26,7 @@ import random
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import numpy as np
 
@@ -271,6 +273,20 @@ def _set(project_id: int, **kw) -> None:
         _jobs[project_id].update(kw)
 
 
+def not_trained_on(done: list, weights: str) -> tuple[list, str]:
+    """The done images a fine-tuned model never saw in training. Exactly its training images are left out
+    (read from the run's dataset folder), so its validation images and every image marked done after the
+    training both count."""
+    train_dir = Path(weights).parents[2] / "dataset" / "images" / "train"  # run_<id>/train/weights/best.pt
+    if train_dir.is_dir():
+        seen = {p.name for p in train_dir.iterdir()}
+        return ([i for i in done if Path(i.filename).name not in seen],
+                "fine-tuned model: scored only on images it was not trained on (its validation images and "
+                "images marked done after training)")
+    # dataset folder removed: fall back to the deterministic split
+    return [i for i in done if _split(i) == "val"], "fine-tuned model: scored only on its validation images"
+
+
 def _run(project_id: int, engine: str, max_images: int) -> None:
     db = session_scope()
     try:
@@ -279,14 +295,14 @@ def _run(project_id: int, engine: str, max_images: int) -> None:
         done = [i for i in project.images if i.status == "done"]
         note = ""
         resolved = "similar" if engine == "similar" else resolve_engine(engine, project, classes)
-        if resolved.startswith("finetuned") and finetuned_path(project):
-            done = [i for i in done if _split(i) == "val"]
-            note = "fine-tuned model: scored only on its validation images (never trained on)"
+        weights = finetuned_path(project) if resolved.startswith("finetuned") else None
+        if weights:
+            done, note = not_trained_on(done, weights)
         if engine == "similar":
             note = "leave-one-out: each image is scored with examples from the project's other labelled images only"
         if len(done) < MIN_IMAGES:
             raise CheckError(f"needs at least {MIN_IMAGES} images marked done"
-                             + (" in the fine-tune's validation split" if note.startswith("fine") else "")
+                             + (" that the fine-tuned model was not trained on" if note.startswith("fine") else "")
                              + f" (have {len(done)})")
         random.Random(0).shuffle(done)
         done = done[:max_images]

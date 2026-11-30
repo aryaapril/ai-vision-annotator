@@ -112,3 +112,19 @@ def test_verdict_wording_matches_the_numbers():
     v = verdict(best, 30.0)
     assert "mostly right (71% correct)" in v["advice"] and "almost always" not in v["advice"]
     assert "~25" not in v["advice"]
+
+
+def test_finetuned_scored_on_every_image_it_never_trained_on(tmp_path):
+    """Validation images and images marked done after training are unseen; training images never count."""
+    from types import SimpleNamespace
+
+    from app.services.model_check import not_trained_on
+
+    run = tmp_path / "run_1"
+    (run / "train" / "weights").mkdir(parents=True)
+    (run / "dataset" / "images" / "train").mkdir(parents=True)
+    for name in ("a.jpg", "b.jpg"):
+        (run / "dataset" / "images" / "train" / name).write_bytes(b"")
+    imgs = [SimpleNamespace(id=i, original_name=n, filename=n) for i, n in enumerate(["a.jpg", "b.jpg", "c.jpg", "d.png"])]
+    kept, note = not_trained_on(imgs, str(run / "train" / "weights" / "best.pt"))
+    assert [i.filename for i in kept] == ["c.jpg", "d.png"] and "after training" in note

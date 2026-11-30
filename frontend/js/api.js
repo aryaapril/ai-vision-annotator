@@ -64,8 +64,11 @@ export const api = {
   },
   setImageStatus: (iid, status) => patch(`api/images/${iid}`, { status }),
   deleteImage: (iid) => del(`api/images/${iid}`),
-  imageUrl: (iid) => `api/images/${iid}/file`,
-  thumbUrl: (iid) => `api/images/${iid}/thumb`,
+  // "?r=2": responses from before the ETag fix were cached for 24 h under the bare URL, and SQLite reuses
+  // the ids of deleted images, so those entries could show another project's picture. A new URL never
+  // matches them; the server now makes the browser revalidate every image (ETag = unique file name).
+  imageUrl: (iid) => `api/images/${iid}/file?r=2`,
+  thumbUrl: (iid) => `api/images/${iid}/thumb?r=2`,
 
   getAnnotations: (iid) => get(`api/images/${iid}/annotations`),
   putAnnotations: (iid, annotations) => put(`api/images/${iid}/annotations`, { annotations }),

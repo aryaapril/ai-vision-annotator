@@ -117,6 +117,10 @@ database directly.
 
 Active time only counts while the tab is visible and you interacted within the last 30 s, so breaks don't inflate
 the numbers.
+Counting is per image, the same in the app's Effort panel and in `analyze_user_study.py`
+(`app/services/effort_log.py`): visits without a labelling action (only looking, or pressing Done) are ignored,
+several visits to one image are added up, and an image worked on in both modes is left out. The panel shows the
+manual vs. assisted result only from 5 images per mode.
 
 ## Running on the data lab (GPU)
 

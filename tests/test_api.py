@@ -143,11 +143,30 @@ def test_export_yolo_and_voc(client, project):
 
 
 def test_sessions_and_stats(client, project):
-    img, _ = _seed(client, project)
+    files = [(f"s{i}.jpg", make_image(color=(i * 20, 0, 0)), "image/jpeg") for i in range(11)]
+    imgs = upload(client, project["id"], files).json()["created"]
     base = {"started_at": "2026-01-01T10:00:00Z", "ended_at": "2026-01-01T10:01:00Z"}
-    client.post(f"/api/images/{img['id']}/sessions", json={**base, "mode": "manual", "active_seconds": 60, "clicks": 40, "created": 4, "final_objects": 4})
-    client.post(f"/api/images/{img['id']}/sessions", json={**base, "mode": "assisted", "active_seconds": 20, "clicks": 10, "ai_suggested": 5, "ai_accepted": 4, "ai_rejected": 1, "final_objects": 4})
+
+    def log(img, **kw):
+        client.post(f"/api/images/{img['id']}/sessions", json={**base, **kw})
+
+    for img in imgs[:4]:
+        log(img, mode="manual", active_seconds=60, clicks=40, created=4, final_objects=4)
+    for img in imgs[5:10]:
+        log(img, mode="assisted", active_seconds=20, clicks=10, ai_suggested=5, ai_accepted=4, ai_rejected=1,
+            final_objects=4)
     s = client.get(f"/api/projects/{project['id']}/stats").json()
+    assert s["manual"]["images"] == 4 and s["speedup"] is None  # 4 < 5 manual images: no headline number
+
+    log(imgs[4], mode="manual", active_seconds=50, clicks=30, created=3, final_objects=3)
+    log(imgs[4], mode="manual", active_seconds=10, clicks=10, created=1, final_objects=4)  # 2nd visit: merged
+    log(imgs[4], mode="manual", active_seconds=9, clicks=2, final_objects=4)  # only looked, pressed Done: ignored
+    log(imgs[5], mode="manual", active_seconds=9, clicks=2, final_objects=4)  # no work: not a mixed image
+    log(imgs[10], mode="manual", active_seconds=30, created=2, final_objects=2)
+    log(imgs[10], mode="assisted", active_seconds=5, ai_accepted=2, final_objects=2)  # both modes: left out
+    s = client.get(f"/api/projects/{project['id']}/stats").json()
+    assert s["mixed_images"] == 1
+    assert (s["manual"]["images"], s["manual"]["objects"], s["manual"]["sessions"]) == (5, 20, 6)
     assert s["manual"]["seconds_per_object"] == 15
     assert s["assisted"]["seconds_per_object"] == 5
     assert s["speedup"]["time_per_object"] == 3
@@ -200,3 +219,35 @@ def test_reused_image_id_never_shows_old_picture(client):
     t = client.get(f"/api/images/{new['id']}/thumb")
     assert t.status_code == 200 and t.headers["etag"] != r.headers["etag"]
     client.delete(f"/api/projects/{b['id']}")
+
+
+def test_frontend_is_revalidated_after_updates(client):
+    """After git pull + restart the browser must load the new page and scripts, not a cached old copy."""
+    for path in ("/", "/static/js/app.js", "/static/js/api.js"):
+        r = client.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+        if path.startswith("/static/"):  # unchanged scripts cost only a 304
+            assert client.get(path, headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+    assert "?r=2" in client.get("/static/js/api.js").text  # image URLs never hit pre-fix cache entries
+
+
+def test_find_similar_examples_per_class(client, project):
+    """With several classes, each class gets its own example images: a class missing from the most recently
+    edited images must still get examples (this decides the model check of find similar)."""
+    from app.db import Image, Project, session_scope
+    from app.services.similar import reference_images
+
+    person, car, _ = (c["id"] for c in project["classes"])
+    files = [(f"r{i}.jpg", make_image(color=(0, i * 30, 0)), "image/jpeg") for i in range(4)]
+    imgs = upload(client, project["id"], files).json()["created"]
+    for img, cid in zip(imgs, [car, person, person, person]):  # car only on the oldest image
+        client.put(f"/api/images/{img['id']}/annotations",
+                   json={"annotations": [{"class_id": cid, "kind": "bbox", "bbox": [5, 5, 50, 50]}]})
+    db = session_scope()
+    try:
+        p, target = db.get(Project, project["id"]), db.get(Image, imgs[3]["id"])
+        refs = reference_images(db, p, target.id, {person, car}, limit=1)
+        assert {r.id for r in refs} == {imgs[0]["id"], imgs[2]["id"]}  # one per class, the car image included
+        assert len(reference_images(db, p, target.id, {person}, limit=8)) == 2
+    finally:
+        db.close()

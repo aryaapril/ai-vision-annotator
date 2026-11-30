@@ -185,7 +185,7 @@ class SimilarRequest(BaseModel):
     # Use the current image's saved boxes as examples when none are sent. The model check
     # turns this off: the image being scored must not prompt the model with its own answer.
     use_current_image: bool = True
-    max_reference_images: int = Field(default=8, ge=0, le=32)
+    max_reference_images: int = Field(default=8, ge=0, le=32)  # per class
     conf: float = Field(default=0.1, ge=0.0, le=1.0)
     iou: float = Field(default=0.6, ge=0.0, le=1.0)
     with_masks: bool = False
