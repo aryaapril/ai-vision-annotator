@@ -8,6 +8,7 @@
 1. **Source code (GitHub):** https://github.com/aryaapril/ai-vision-annotator
 2. **Annotated dataset:** https://github.com/aryaapril/ai-vision-annotator/raw/main/dataset/study_coco.zip
    (COCO JSON with 20 images, 196 checked objects, 49 classes; description in `dataset/README.md`)
+   **Demo video:** https://github.com/aryaapril/ai-vision-annotator/blob/main/docs/demo_video.mp4
 3. **Models:** I did not upload a model of my own to Hugging Face. The app uses the public pretrained weights
    from Ultralytics (YOLO11, YOLO-World v2, YOLOE-11, SAM 2.1, https://docs.ultralytics.com/models/), which it
    downloads on first start. Models trained inside the app stay with the user's project.

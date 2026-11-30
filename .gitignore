@@ -18,7 +18,11 @@ eval/results/**/finetune/**/weights/
 eval/results/detection/*/predictions.json
 eval/results/routing/*/raw_detections.json
 
-# screen recordings (large; the demo video goes to Moodle, not git)
+# raw screen recordings stay local; only the final demo video is published
 video/
 *.mp4
+!docs/demo_video.mp4
 !dataset/study_coco.zip
+# Word lock files and personal copies of the report
+~$*
+docs/Arya*

@@ -14,13 +14,19 @@ exported as **COCO, YOLO, YOLO-seg or Pascal VOC**, together with the images.
 has verified (AP50, precision, recall, F1, recommended confidence threshold, time saved, a plain verdict, the
 hardest images) and checks the dataset's health before export (class balance, box sizes, unreviewed suggestions).
 
-| Auto-labelling (YOLO11 + YOLO-World) | Find similar: one example on another image → all players | Click-to-segment (SAM) |
-|---|---|---|
-| ![](docs/images/editor_autolabel.png) | ![](docs/images/editor_find_similar.png) | ![](docs/images/editor_sam.png) |
+**Demo video (6.5 min, no audio, captions explain each step):** [docs/demo_video.mp4](docs/demo_video.mp4)
 
-| Insights: model check on scanned documents | Insights: dataset health | Light theme |
+| Auto-label: a busy scene, dozens of suggestions to review | Model trained in the app: rhinos found (91 %, 63 %) | "Also in this image": one click adds a class (+ bench) |
 |---|---|---|
-| ![](docs/images/insights_model_check.png) | ![](docs/images/insights_health.png) | ![](docs/images/insights_light.png) |
+| ![](docs/images/editor_autolabel.jpg) | ![](docs/images/editor_own_model.jpg) | ![](docs/images/editor_hint.jpg) |
+
+| Project page: "Your model is active" | Insights: model check (warns when the answers came from the AI) | Insights: dataset health and checks before export |
+|---|---|---|
+| ![](docs/images/project_trained.jpg) | ![](docs/images/insights_check.jpg) | ![](docs/images/insights_health.jpg) |
+
+| Find similar: one example on another image → all players | Model check on scanned documents (CPU models) |
+|---|---|
+| ![](docs/images/editor_find_similar.png) | ![](docs/images/insights_model_check.png) |
 
 ## Key results
 
@@ -56,8 +62,10 @@ Everything is in [`eval/results/summary.md`](eval/results/summary.md).
 | | |
 |---|---|
 | Code | https://github.com/aryaapril/ai-vision-annotator |
-| Demo video | *to be added* |
-| Annotated dataset (export) | *to be added* |
+| Demo video | [`docs/demo_video.mp4`](docs/demo_video.mp4) |
+| Annotated dataset (export, COCO JSON + 20 images) | [`dataset/study_coco.zip`](https://github.com/aryaapril/ai-vision-annotator/raw/main/dataset/study_coco.zip) · [description](dataset/README.md) |
+| Report | [`docs/report.md`](docs/report.md) (Word: `docs/report.docx`) |
+| Models | No own model on Hugging Face: the app uses the public Ultralytics weights (YOLO11, YOLO-World v2, YOLOE-11, SAM 2.1), downloaded by `scripts/download_weights.py`; models trained in the app stay with the user's project |
 | Evaluation results | [`eval/results/summary.md`](eval/results/summary.md) |
 
 ## Repository layout
